@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="es" data-type="software" data-radius="soft" data-ground="sky" data-buttons="arrow" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GALLETITA: soundboard y chat del stream para Windows</title>
+<meta name="description" content="Tus sonidos con atajo, directos a Discord y OBS por el cable virtual, y el chat de tu stream leído en voz alta.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GALLETITA: soundboard y chat del stream para Windows">
+<meta property="og:description" content="Tus sonidos directos al cable virtual y el chat de tu stream leído en voz alta.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo-galletita.webp" type="image/webp">
+<meta name="theme-color" content="#08090b">
+<!-- <link rel="canonical" href="https://[el dominio de GALLETITA]/"> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<link rel="stylesheet" href="assets/layout/demo.css">
+<style>
+:root {
+  --p-bg: #08090b; --p-surface: #121419; --p-ink: #f1f4f8; --p-muted: #9aa3b0;
+  --p-accent: #d4e2f7; --p-accent-ink: #08090b; --p-action: #d4e2f7; --p-action-ink: #08090b;
+  --p-inv-bg: #f1f4f8; --p-inv-surface: #dee1e5; --p-inv-ink: #08090b; --p-inv-muted: #545659;
+  --p-inv-accent: #08090b; --p-inv-accent-ink: #f1f4f8; --p-inv-action: #08090b; --p-inv-action-ink: #f1f4f8;
+  --font-display: "Instrument Sans", system-ui, sans-serif;
+  --font-text: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.028em;
+  --display-tracking-xl: -0.036em;
+  --display-stretch: 96%;
+  --ly-scale: 1.04;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/toggles/fragment.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<style>
+/* El logo de GALLETITA (cromo sobre negro) en la barra y, grande, en el cierre */
+.nav__logo img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+/* el fondo negro puro del logo se funde con el negro de la página */
+.close__logo { mix-blend-mode: lighten; }
+.closing__cta { background: var(--bg); } /* el fondo con el que se funde (la caja de .wrap aísla la mezcla) */
+.close__logo { display: block; width: min(100%, 380px); aspect-ratio: 1254 / 980; margin-top: var(--s-5); object-fit: cover; object-position: 50% 55%; }
+@media (max-width: 639px) { .close__logo { width: 100%; } }
+/* botón del Discord con su logo */
+.btn--discord { gap: 10px; }
+.btn--discord img { width: 20px; height: 20px; flex: none; }
+.footer__legal .nav__logo { margin-right: auto; }
+
+/* Portada: el fondo cromado de la ventana (luz fría y destellos Y2K del logo) */
+.hero__art { background:
+    radial-gradient(60% 50% at 22% 10%, rgb(255 255 255 / .55), transparent 70%),
+    radial-gradient(55% 45% at 88% 96%, rgb(180 205 240 / .45), transparent 70%),
+    linear-gradient(160deg, #c9d3e0 0%, #8d99aa 38%, #e9eef5 62%, #6d7887 100%); }
+.hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
+.hero__art .spark { position: absolute; width: 34px; height: 34px; z-index: 3; pointer-events: none; }
+.hero__art .spark--a { right: 9%; top: 6%; } .hero__art .spark--b { left: 46%; bottom: 30%; width: 22px; height: 22px; }
+.d-note__line { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: #3d4247; border-top: 1px solid rgb(0 0 0 / .06); }
+.d-note__line:first-of-type { border-top: 0; }
+.d-note__line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e6eef9; color: #1d3f6e; font-style: normal; font-size: 13px; font-weight: 700; }
+.d-note__line b { font-weight: 500; color: #16181a; }
+.hero__proof { font-size: var(--t-small); color: var(--muted); }
+.ly-piece--main .d-row { grid-template-columns: 36px minmax(0, 1fr) 56px 96px; }
+.ly-piece--main .d-main { padding-right: var(--ly-cut-room); }
+.d-row .d-thumb { display: grid; place-items: center; font: 500 13px/1 var(--font-mono); color: #16181a; }
+.d-chip--play { background: #e6eef9; color: #1d3f6e; }
+.d-chip--idle { background: #eceef1; color: #4b5260; }
+@media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
+@media (max-width: 639px) { .ly-piece--main .d-row { grid-template-columns: 36px minmax(0, 1fr) 96px; } .hero__art .spark { display: none; } }
+
+/* La ventana del programa (app-frame) */
+.app.ui {
+  --fx-bg: #10101a; --fx-surface: #171724; --fx-ink: #f7f4ff; --fx-muted: #aaa4ba;
+  --fx-accent: #aa7dff; --fx-accent-ink: #120d20; --ui-radius: 18px;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7);
+  background: linear-gradient(145deg, #151321, #0b0b12 68%); border: 1px solid rgb(191 157 255 / .34);
+  border-radius: 20px; box-shadow: 0 30px 70px rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .08);
+}
+.app.ui::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit; background: linear-gradient(125deg, rgb(193 160 255 / .13), transparent 28%, transparent 72%, rgb(104 75 178 / .12)); }
+.app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+.app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+.app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; z-index: 1; }
+.app .ui-win__bar, .app .ui-head { background: rgb(255 255 255 / .025); }
+.app .ui-win__side { background: rgb(0 0 0 / .11); }
+.app .ui-win__nav.is-on { background: linear-gradient(90deg, rgb(170 125 255 / .24), rgb(170 125 255 / .07)); box-shadow: inset 2px 0 0 var(--u-accent); }
+.app .ui-win__st.is-work { box-shadow: 0 0 18px rgb(170 125 255 / .22), inset 0 0 0 1px rgb(170 125 255 / .4); }
+.app .ui-tg.is-active { background: linear-gradient(90deg, rgb(170 125 255 / .16), transparent); }
+.app .ui-switch.is-on { background: var(--u-accent); }
+.app .ui-avatar { border-radius: 8px; }
+.app .ui-win__row:hover { background: rgb(255 255 255 / .045); }
+.app .ui-toggles { background: transparent; }
+.app .ui-tg__label { color: #f2effa; }
+.app .ui-tg__sub { color: #aaa4ba; }
+.app .ui-meta { color: #cdbbff; }
+.app .ui-dots i:nth-child(1) { background: #ff7373; } .app .ui-dots i:nth-child(2) { background: #f4ca63; } .app .ui-dots i:nth-child(3) { background: #7ddeae; }
+.app .ui-win__body { min-height: 348px; }
+.app__now {
+  position: absolute; z-index: 3; right: 14px; bottom: 14px; left: 14px; display: flex; align-items: center; gap: 10px;
+  min-height: 58px; padding: 9px 11px; border: 1px solid rgb(194 166 255 / .28); border-radius: 12px;
+  background: linear-gradient(105deg, rgb(170 125 255 / .22), rgb(20 18 33 / .94) 62%); box-shadow: 0 10px 22px rgb(0 0 0 / .2);
+}
+.app__now-play { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #171022; background: #c9adff; box-shadow: 0 0 18px rgb(201 173 255 / .36); }
+.app__now-copy { display: grid; min-width: 0; gap: 1px; font-size: 12px; color: #bdb5ce; }
+.app__now-copy b { overflow: hidden; color: #fff; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.app__bars { display: flex; align-items: end; gap: 2px; height: 26px; margin-left: auto; }
+.app__bars i { display: block; width: 3px; border-radius: 999px; background: #be9cff; box-shadow: 0 0 8px rgb(190 156 255 / .4); }
+.app__bars i:nth-child(1) { height: 9px; } .app__bars i:nth-child(2) { height: 18px; } .app__bars i:nth-child(3) { height: 12px; } .app__bars i:nth-child(4) { height: 25px; } .app__bars i:nth-child(5) { height: 16px; } .app__bars i:nth-child(6) { height: 21px; }
+.app__output { display: flex; align-items: center; gap: 9px; min-height: 48px; margin: 4px 14px 12px; padding: 9px 10px; border-radius: 10px; background: rgb(255 255 255 / .035); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07); font-size: 12px; color: #aaa4ba; }
+.app__output-dot { width: 8px; height: 8px; border-radius: 50%; background: #8ce5b0; box-shadow: 0 0 0 4px rgb(140 229 176 / .1), 0 0 14px rgb(140 229 176 / .55); }
+.app__output b { display: block; color: #f4f0ff; font-size: 13px; font-weight: 500; }
+.app__output small { display: block; margin-top: 1px; font-size: 11px; color: #aaa4ba; }
+.app__output .ui-kbd { margin-left: auto; color: #cbb7ff; background: rgb(170 125 255 / .12); }
+.stream-chat { min-height: 392px; padding: 0 14px 14px; background: transparent; }
+.stream-chat__top { display: flex; align-items: center; gap: 10px; min-height: 58px; border-bottom: 1px solid var(--u-line); }
+.stream-chat__title { display: grid; gap: 1px; min-width: 0; }
+.stream-chat__title b { color: #f5f1ff; font-size: 13px; font-weight: 600; }
+.stream-chat__title span { color: #aaa4ba; font-size: 12px; }
+.stream-chat__live { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: #cdb8ff; font-size: 12px; white-space: nowrap; }
+.stream-chat__live i { width: 7px; height: 7px; border-radius: 50%; background: #9b70ff; box-shadow: 0 0 0 4px rgb(155 112 255 / .12), 0 0 12px rgb(155 112 255 / .8); }
+.stream-chat__feed { display: grid; gap: 8px; padding-top: 12px; }
+.stream-chat__msg { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; padding: 8px; border-radius: 10px; background: rgb(255 255 255 / .025); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .055); }
+.stream-chat__msg.is-reading { background: linear-gradient(90deg, rgb(170 125 255 / .18), rgb(255 255 255 / .025)); box-shadow: inset 0 0 0 1px rgb(170 125 255 / .25), 0 0 18px rgb(170 125 255 / .08); }
+.stream-chat__avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #161020; background: #d1b8ff; font-size: 10px; font-weight: 800; }
+.stream-chat__msg:nth-child(2) .stream-chat__avatar { background: #8bdbc5; } .stream-chat__msg:nth-child(3) .stream-chat__avatar { background: #f0b5d9; }
+.stream-chat__copy { display: grid; gap: 2px; min-width: 0; color: #eee9fa; font-size: 12px; line-height: 16px; }
+.stream-chat__copy b { color: #f7f3ff; font-size: 12px; font-weight: 600; }.stream-chat__copy small { color: #aaa4ba; font-size: 11px; }
+@media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+@media (max-width: 1023px) {
+  .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .app > .app__pane--list { max-height: 252px; }
+  .app > .app__pane--list::after { display: none; }
+  .app .ui-win__side { display: none; }
+  .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+  .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+}
+@media (max-width: 639px) {
+  .app.ui { grid-template-rows: minmax(0, 1fr); }
+  .app > .app__pane--list { display: none; }
+  .app > .app__pane + .app__pane { border-top: 0; }
+}
+
+</style>
+</head>
+<body>
+<!-- type: software (site-kind software): GALLETITA, soundboard y lector del chat del stream para Windows
+     versión minimalista de 3 pantallas: portada, la ventana del programa, cierre con el Discord
+     deal: hero collage, nav simple, close-word con el logo, buttons arrow; palette: colores del logo vía start.mjs brand -->
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Saltar al contenido</a>
+    <a class="nav__logo" href="#top"><img src="logo-galletita.webp" alt="" width="40" height="40">GALLETITA</a>
+    <nav class="nav__links" aria-label="Principal">
+      <div class="nav__item"><a class="nav__link" href="#soundboard">Programa</a></div>
+      <div class="nav__item"><a class="nav__link" href="https://discord.gg/cpET3R5JFZ" target="_blank" rel="noopener">Discord</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="mailto:hola@galletita.example?subject=Descargar%20GALLETITA">Descargar para Windows</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menú">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Soundboard y chat del stream para Windows</h1>
+        <p class="hero__lead">GALLETITA lanza tus sonidos con un atajo, aunque el juego esté delante, los manda a Discord y OBS por el cable virtual y lee en voz alta el chat de tu stream.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="mailto:hola@galletita.example?subject=Descargar%20GALLETITA">Descargar para Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="https://discord.gg/cpET3R5JFZ" target="_blank" rel="noopener">Unirme al Discord</a></div>
+        <p class="hero__proof">Funciona con VB-CABLE, Discord y OBS.</p>
+      </div>
+      <div class="hero__art span-6 start-7" role="img" aria-label="La soundboard de GALLETITA con un sonido sonando y enviado al cable virtual">
+        <svg class="spark spark--a" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.5 5.5 11.4 12 12-6.5.6-11.4 5.5-12 12-.6-6.5-5.5-11.4-12-12C6.5 11.4 11.4 6.5 12 0z" fill="#fff"/></svg>
+        <svg class="spark spark--b" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.5 5.5 11.4 12 12-6.5.6-11.4 5.5-12 12-.6-6.5-5.5-11.4-12-12C6.5 11.4 11.4 6.5 12 0z" fill="#fff"/></svg>
+        <div class="ly-piece ly-piece--main d-win" aria-hidden="true">
+          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span>GALLETITA · Soundboard Principal</span></div>
+          <div class="d-win__body">
+            <div class="d-side">
+              <span class="is-on"><i></i>Soundboard</span><span><i></i>Configuración</span><span><i></i>Chat en vivo</span><span><i></i>Atajos</span>
+              <span class="d-side__label">Soundboards</span><span><i></i>Principal</span><span><i></i>Memes</span>
+            </div>
+            <div class="d-main">
+              <div class="d-main__head"><h4>Principal</h4><span class="d-btn">Añadir</span></div>
+              <div class="d-tabs"><span class="is-on">Todos 12</span><span>Con atajo 8</span><span>Sonando 1</span></div>
+              <div class="d-rows">
+                <div class="d-row"><span class="d-thumb" style="background:#dfe7f2">F1</span><div><b>Aplausos</b><small>Ctrl+Alt+1 · 0:04</small></div><span class="num">80%</span><span class="d-chip d-chip--play">Sonando</span></div>
+                <div class="d-row"><span class="d-thumb" style="background:#ece7f0">F2</span><div><b>Risa enlatada</b><small>Ctrl+Alt+2 · 0:03</small></div><span class="num">65%</span><span class="d-chip d-chip--idle">Listo</span></div>
+                <div class="d-row"><span class="d-thumb" style="background:#e3ecea">F3</span><div><b>Tambor de suspenso</b><small>Ctrl+Alt+3 · 0:06</small></div><span class="num">90%</span><span class="d-chip d-chip--idle">Listo</span></div>
+                <div class="d-row"><span class="d-thumb" style="background:#f2ebe0">F4</span><div><b>Bocina</b><small>Ctrl+Alt+4 · 0:02</small></div><span class="num">40%</span><span class="d-chip d-chip--idle">Listo</span></div>
+                <div class="d-row"><span class="d-thumb" style="background:#e5e9ee">F5</span><div><b>Intro del stream</b><small>Ctrl+Alt+5 · 0:12</small></div><span class="num">75%</span><span class="d-chip d-chip--idle">Listo</span></div>
+                <div class="d-row"><span class="d-thumb" style="background:#eae4dc">F6</span><div><b>Galletita crujiendo</b><small>Ctrl+Alt+6 · 0:01</small></div><span class="num">100%</span><span class="d-chip d-chip--idle">Listo</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ly-piece ly-piece--note d-card" aria-hidden="true" data-ly-steps="700">
+          <div class="d-card__row"><h5>Sonidos al CABLE Input</h5><span class="d-chip d-chip--play" data-step data-step-at="4">Sin cortes</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span>Atajo <b>Ctrl+Alt+1</b> registrado</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span>Chat de <b>Twitch</b> conectado</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span>Discord y OBS <b>oyendo</b></span></div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="soundboard" aria-labelledby="sb-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <h2 class="span-5" id="sb-h">La soundboard y el chat, en una ventana</h2>
+        <p class="span-6 start-7">A la izquierda, cada sonido con su atajo; a la derecha, a dónde va y qué hace con el chat de tu stream. Los atajos funcionan aunque el juego esté delante.</p>
+      </div>
+      <div class="ui app fill" role="img" aria-label="La lista de sonidos de GALLETITA junto a sus ajustes" data-ui-pause-host>
+        <div class="app__pane app__pane--list">
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="En cola" data-work="Sonando" data-done="Sonó">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb">Soundboard <i>/</i> <b>Principal</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Buscar</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav is-on"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M3 6v4h2.5L9 13V3L5.5 6z"/></svg>Principal<em>12</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M3 6v4h2.5L9 13V3L5.5 6z"/></svg>Memes<em>9</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M3 6v4h2.5L9 13V3L5.5 6z"/></svg>Intros<em>4</em></span>
+                <span class="ui-win__label">Stream</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Chat en vivo</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Configuración</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Sonido</span><span>Atajo</span><span>Estado</span><span>Dura</span></div>
+                <ul class="ui-win__rows">
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">AP</span><span class="ui-win__who">Aplausos</span><span class="ui-win__sub">Ctrl+Alt+1 · 80%</span><span class="ui-win__st" data-st>En cola</span><span class="ui-win__age">0:04</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">RI</span><span class="ui-win__who">Risa enlatada</span><span class="ui-win__sub">Ctrl+Alt+2 · 65%</span><span class="ui-win__st" data-st>En cola</span><span class="ui-win__age">0:03</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">TA</span><span class="ui-win__who">Tambor de suspenso</span><span class="ui-win__sub">Ctrl+Alt+3 · 90%</span><span class="ui-win__st" data-st>En cola</span><span class="ui-win__age">0:06</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">BO</span><span class="ui-win__who">Bocina</span><span class="ui-win__sub">Ctrl+Alt+4 · 40%</span><span class="ui-win__st is-done" data-st>Sonó</span><span class="ui-win__age">0:02</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">IN</span><span class="ui-win__who">Intro del stream</span><span class="ui-win__sub">Ctrl+Alt+5 · 75%</span><span class="ui-win__st is-done" data-st>Sonó</span><span class="ui-win__age">0:12</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">GA</span><span class="ui-win__who">Galletita crujiendo</span><span class="ui-win__sub">Ctrl+Alt+6 · 100%</span><span class="ui-win__st is-done" data-st>Sonó</span><span class="ui-win__age">0:01</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">CA</span><span class="ui-win__who">Campana de victoria</span><span class="ui-win__sub">Ctrl+Alt+7 · 70%</span><span class="ui-win__st is-done" data-st>Sonó</span><span class="ui-win__age">0:03</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">GR</span><span class="ui-win__who">Grillos</span><span class="ui-win__sub">Ctrl+Alt+8 · 55%</span><span class="ui-win__st is-done" data-st>Sonó</span><span class="ui-win__age">0:05</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">OU</span><span class="ui-win__who">Outro</span><span class="ui-win__sub">Ctrl+Alt+9 · 75%</span><span class="ui-win__st is-done" data-st>Sonó</span><span class="ui-win__age">0:15</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          <div class="app__now" aria-hidden="true">
+            <span class="app__now-play"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m6 4 6 4-6 4z" fill="currentColor" stroke="none"/></svg></span>
+            <span class="app__now-copy"><b>Aplausos</b><span>En reproducción · 00:02 / 00:04</span></span>
+            <span class="app__bars"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open">
+          <div class="ui ui-panel stream-chat">
+            <div class="ui-head">
+              <svg class="ui-icon ui-toggles__ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6v4h2.5L9 13V3L5.5 6z"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5"/></svg>
+              <div class="ui-title">Chat del stream</div>
+              <span class="ui-spacer"></span>
+              <div class="ui-meta">Twitch conectado</div>
+            </div>
+            <div class="stream-chat__top" aria-hidden="true"><span class="stream-chat__title"><b>Lectura del chat activa</b><span>Mensajes listos para tu directo</span></span><span class="stream-chat__live"><i></i> EN VIVO</span></div>
+            <div class="stream-chat__feed" aria-hidden="true">
+              <div class="stream-chat__msg is-reading"><span class="stream-chat__avatar">LX</span><span class="stream-chat__copy"><b>Luxe</b><span>¡Ese sonido quedó buenísimo! 🔥</span><small>Leyendo ahora</small></span></div>
+              <div class="stream-chat__msg"><span class="stream-chat__avatar">MA</span><span class="stream-chat__copy"><b>Mati</b><span>Otra vez la risa enlatada 😂</span><small>Hace un momento</small></span></div>
+              <div class="stream-chat__msg"><span class="stream-chat__avatar">JV</span><span class="stream-chat__copy"><b>Javi</b><span>¡Pon la intro del stream!</span><small>Hace un momento</small></span></div>
+            </div>
+            <div class="app__output" aria-hidden="true"><span class="app__output-dot"></span><span><b>Chat de Twitch conectado</b><small>Comandos, bots y enlaces filtrados</small></span><span class="ui-kbd">TTS</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer closing" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Únete al Discord de GALLETITA</h2><p class="t-lead">Pide sonidos, cuenta qué falla y entérate de cada versión nueva antes que nadie.</p></div>
+        <a class="btn btn--primary btn--discord" href="https://discord.gg/cpET3R5JFZ" target="_blank" rel="noopener"><img src="assets/icons/discord.svg" alt="" width="20" height="20">Entrar al servidor<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <img class="close__logo" src="logo-galletita.webp" alt="GALLETITA" width="1254" height="1254" loading="lazy">
+    </div>
+    <div class="closing__links">
+      <div class="footer__legal">
+        <a class="nav__logo" href="#top"><img loading="lazy" src="logo-galletita.webp" alt="" width="40" height="40">GALLETITA</a>
+        <span>&copy; 2026 GALLETITA · Soundboard y chat del stream para Windows</span>
+        <span class="credits">Los nombres y logos de productos son marcas de sus dueños</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<nav class="actionbar" aria-label="Acciones rápidas">
+  <a class="btn btn--primary" href="mailto:hola@galletita.example?subject=Descargar%20GALLETITA">Descargar para Windows</a>
+  <a class="btn btn--secondary" href="https://discord.gg/cpET3R5JFZ" target="_blank" rel="noopener">Discord</a>
+</nav>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+</body>
+</html>

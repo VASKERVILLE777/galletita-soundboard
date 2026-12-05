@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Prueba del cable virtual</title></head>
+<body>
+<script type="module">
+// Prueba de continuidad del cable virtual (npm run cabletest):
+// suena un tono continuo de 1 kHz hacia «CABLE Input» con distintos tamaños de búfer (latencyHint)
+// y se graba «CABLE Output». En un seno puro x[n+1] - 2cos(w)·x[n] + x[n-1] = 0: cualquier salto
+// (corte, hueco o repetición) deja un residuo grande y se cuenta como micro-corte.
+const out = { steps: [] };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const SECONDS = 12, F = 1000, AMP = 0.25;
+try {
+  await navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().forEach((t) => t.stop()));
+  const devs = await navigator.mediaDevices.enumerateDevices();
+  const capDev = devs.find((d) => d.kind === 'audioinput' && /^CABLE Output/i.test(d.label));
+  const sink = devs.find((d) => d.kind === 'audiooutput' && /^CABLE Input/i.test(d.label));
+  const cap = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: capDev.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48000 } });
+  const SAME = new URLSearchParams(location.search).has('same');
+  // same: la grabación usa el reloj del propio cable (sin mezclar relojes al medir).
+  const mctx = new AudioContext({ sampleRate: 48000, latencyHint: 'playback', ...(SAME ? { sinkId: sink.deviceId } : {}) });
+  const src = mctx.createMediaStreamSource(cap);
+  // Grabación en el hilo de audio (AudioWorklet): no pierde trozos aunque la página esté ocupada.
+  await mctx.audioWorklet.addModule('recorder-worklet.js');
+  const z = mctx.createGain(); z.gain.value = 0; z.connect(mctx.destination);
+  const recordSeconds = (secs) => new Promise((resolve) => {
+    const node = new AudioWorkletNode(mctx, 'galletita-recorder', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit' });
+    const parts = [];
+    node.port.onmessage = (e) => { parts.push(e.data.l); if (e.data.done) { src.disconnect(node); node.disconnect(); resolve(parts); } };
+    src.connect(node); node.connect(z);
+    setTimeout(() => node.port.postMessage({ start: Math.round(secs * 48000) }), 100);
+  });
+  const variants = (new URLSearchParams(location.search).get('hints') || '0,interactive,balanced,playback').split(',');
+  for (const h of variants) {
+    const hint = /^[\d.]+$/.test(h) ? Number(h) : h;
+    const c = new AudioContext({ sampleRate: 48000, latencyHint: hint, sinkId: sink.deviceId });
+    const o = c.createOscillator(); o.frequency.value = F;
+    const g = c.createGain(); g.gain.value = AMP;
+    o.connect(g).connect(c.destination); o.start();
+    await sleep(800);
+    const chunks = await recordSeconds(SECONDS);
+    o.stop();
+    const base = c.baseLatency;
+    await c.close();
+    const x = new Float32Array(chunks.reduce((s, a) => s + a.length, 0));
+    let off = 0; for (const a of chunks) { x.set(a, off); off += a.length; }
+    const k = 2 * Math.cos(2 * Math.PI * F / 48000);
+    let events = 0, last = -1e9, maxRes = 0, peak = 0, silentRuns = 0, zrun = 0;
+    for (let i = 1; i < x.length - 1; i++) {
+      const res = Math.abs(x[i + 1] - k * x[i] + x[i - 1]);
+      if (res > maxRes) maxRes = res;
+      if (res > 0.02) { if (i - last > 480) events++; last = i; }
+      const a = Math.abs(x[i]); if (a > peak) peak = a;
+      if (a < 1e-4) { zrun++; if (zrun === 96) silentRuns++; } else zrun = 0;
+    }
+    out.steps.push({ latencyHint: h, baseLatencyMs: Math.round(base * 10000) / 10, seconds: Math.round(x.length / 480) / 100,
+      microCortes: events, cortesPorMinuto: Math.round(events / (x.length / 48000) * 60 * 10) / 10, huecosSilencio: silentRuns,
+      pico: Math.round(peak * 1000) / 1000, residuoMax: Math.round(maxRes * 1000) / 1000 });
+  }
+  out.ok = true;
+} catch (err) { out.ok = false; out.error = String(err && err.stack || err); }
+window.resonar.smokeResult(out);
+</script>
+</body>
+</html>

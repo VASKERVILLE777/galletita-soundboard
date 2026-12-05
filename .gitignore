@@ -1,0 +1,16 @@
+# Dependencias (se instalan con npm install)
+node_modules/
+
+# Archivos locales que no son parte de GALLETITA
+Proyecto Final CafeTec/
+.claude/
+
+# Página web: perfiles de Chrome, historial y capturas de las comprobaciones
+web/.taste-skill/
+web/shots/
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

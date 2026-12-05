@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: data:; media-src 'self' app: blob: mediastream:; connect-src 'self' app:; script-src 'self' app: 'wasm-unsafe-eval'; style-src 'self' app: 'unsafe-inline'">
+  <title>GALLETITA</title>
+  <link rel="icon" href="../assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="logo-img" src="../assets/icon.png" width="34" height="34" alt="">
+      <span>GALLETITA</span>
+    </div>
+    <div class="version">Versión 1.9</div>
+    <nav>
+      <button class="nav-item active" data-view="board">
+        <span class="nav-icon">▦</span> Soundboards
+      </button>
+      <button class="nav-item" data-view="chat">
+        <span class="nav-icon">💬</span> Chat en vivo
+      </button>
+    </nav>
+    <div class="boards-section">
+      <div class="boards-head">Mis soundboards</div>
+      <ul id="boardList" class="board-list"></ul>
+      <button id="newBoardBtn" class="board-add">＋ Nueva soundboard</button>
+    </div>
+    <div class="sidebar-foot">
+      <button class="nav-item settings-btn" data-view="settings"><span class="nav-icon">⚙</span> Configuración</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ================= SOUNDBOARD ================= -->
+    <section id="view-board" class="view active">
+      <header class="view-head">
+        <div>
+          <h1 id="boardTitle">Soundboard</h1>
+        </div>
+        <div class="head-actions">
+          <button id="selectBtn" class="btn ghost">☑ Seleccionar</button>
+          <button id="stopAllBtn" class="btn ghost">■ Detener todo</button>
+          <button id="addSoundBtn" class="btn primary">＋ Agregar sonidos</button>
+        </div>
+      </header>
+
+      <div class="board-bar">
+        <label class="inline-ctl">Volumen general
+          <input type="range" id="sfxVolume" min="0" max="150" value="100">
+          <output id="sfxVolumeOut">100%</output>
+        </label>
+        <span class="out-summary">Suena en <button id="outputSummary" class="link-btn" title="Elegir en qué salidas suenan los sonidos">…</button></span>
+        <input type="search" id="search" placeholder="Buscar sonido…">
+      </div>
+
+      <div id="selectBar" class="select-bar" hidden>
+        <span id="selCount">0 sonidos seleccionados</span>
+        <button id="selAll" class="btn small ghost">Seleccionar todos</button>
+        <span class="spacer"></span>
+        <button id="selImage" class="btn small">🖼 Cambiar imagen</button>
+        <button id="selNoImage" class="btn small ghost">⌫ Quitar imagen</button>
+        <button id="selDelete" class="btn small danger">✕ Eliminar</button>
+      </div>
+      <div id="grid" class="grid"></div>
+      <div id="emptyState" class="empty">
+        <div class="empty-art">♪</div>
+        <h2>Esta soundboard está vacía</h2>
+        <p>Agrega archivos MP3, WAV, OGG, FLAC o M4A con el botón <b>Agregar sonidos</b> o arrastrándolos a esta ventana.<br>Después, pon una imagen a cada uno con el botón 🖼.</p>
+      </div>
+    </section>
+
+    <!-- ================= CHAT EN VIVO ================= -->
+    <section id="view-chat" class="view">
+      <header class="view-head">
+        <div>
+          <h1>Chat en vivo</h1>
+          <p class="sub">Escucha en voz alta los comentarios de tu stream de Twitch, Kick, YouTube y TikTok.</p>
+        </div>
+      </header>
+
+      <div class="cards">
+        <div class="card">
+          <h3>Tus canales</h3>
+          <p class="hint">Marca dónde haces stream y escribe el nombre de tu canal. GALLETITA lee el chat público directamente, sin programas intermedios ni iniciar sesión.</p>
+          <div class="src-list">
+            <div class="src-row" data-src="twitch">
+              <label class="src-on"><input type="checkbox" id="src_twitch_on"><i></i><img src="icons/twitch.svg" alt="" width="18" height="18">Twitch</label>
+              <input id="src_twitch_ch" class="text-in" placeholder="nombre del canal" autocomplete="off" spellcheck="false">
+              <div id="src_twitch_st" class="src-st off">Desactivado.</div>
+            </div>
+            <div class="src-row" data-src="kick">
+              <label class="src-on"><input type="checkbox" id="src_kick_on"><i></i><img src="icons/kick.svg" alt="" width="18" height="18">Kick</label>
+              <input id="src_kick_ch" class="text-in" placeholder="nombre del canal" autocomplete="off" spellcheck="false">
+              <div id="src_kick_st" class="src-st off">Desactivado.</div>
+            </div>
+            <div class="src-row" data-src="youtube">
+              <label class="src-on"><input type="checkbox" id="src_youtube_on"><i></i><img src="icons/youtube.svg" alt="" width="18" height="18">YouTube</label>
+              <input id="src_youtube_ch" class="text-in" placeholder="@tucanal o enlace del directo" autocomplete="off" spellcheck="false">
+              <div id="src_youtube_st" class="src-st off">Desactivado.</div>
+            </div>
+            <div class="src-row" data-src="tiktok">
+              <label class="src-on"><input type="checkbox" id="src_tiktok_on"><i></i><img src="icons/tiktok.svg" alt="" width="18" height="18">TikTok</label>
+              <input id="src_tiktok_ch" class="text-in" placeholder="@tuusuario" autocomplete="off" spellcheck="false">
+              <div id="src_tiktok_st" class="src-st off">Desactivado.</div>
+            </div>
+          </div>
+          <label class="toggle big"><input type="checkbox" id="chatOn"><span></span> Conectar al chat</label>
+          <div id="chatStatus" class="chat-status off">Desconectado.</div>
+          <small class="hint">YouTube se lee solo mientras estás en directo (GALLETITA lo busca cada minuto). TikTok y Kick se leen abriendo su página de chat en segundo plano, sin sonido ni vídeo; si cambian su web, pueden dejar de funcionar.</small>
+        </div>
+
+        <div class="card">
+          <h3>Lectura en voz alta</h3>
+          <label class="toggle big"><input type="checkbox" id="ttsOn" checked><span></span> Leer los comentarios en voz alta</label>
+          <label class="field">Voz
+            <select id="ttsVoice"></select>
+          </label>
+          <label class="slider">Velocidad
+            <input type="range" id="ttsRate" min="50" max="200" step="5" value="110">
+            <output id="ttsRateOut">1.1×</output>
+          </label>
+          <label class="slider">Volumen
+            <input type="range" id="ttsVolume" min="0" max="100" value="100">
+            <output id="ttsVolumeOut">100%</output>
+          </label>
+          <label class="toggle"><input type="checkbox" id="ttsReadName" checked><span></span> Decir el nombre («Fulano dice: …»)</label>
+          <label class="toggle"><input type="checkbox" id="ttsSkipCommands" checked><span></span> Ignorar comandos (mensajes que empiezan por «!»)</label>
+          <label class="toggle"><input type="checkbox" id="ttsSkipBots" checked><span></span> Ignorar bots</label>
+          <label class="toggle"><input type="checkbox" id="ttsSkipLinks" checked><span></span> Decir «enlace» en lugar de leer los links</label>
+          <label class="slider">Largo máximo por mensaje
+            <input type="range" id="ttsMaxLen" min="30" max="500" step="10" value="200">
+            <output id="ttsMaxLenOut">200 letras</output>
+          </label>
+          <label class="slider">Máximo de mensajes en espera
+            <input type="range" id="ttsMaxQueue" min="1" max="20" value="5">
+            <output id="ttsMaxQueueOut">5 en espera</output>
+          </label>
+          <div class="row">
+            <button id="ttsTest" class="btn">▶ Probar voz</button>
+            <button id="ttsSkip" class="btn">⏭ Saltar / callar</button>
+          </div>
+          <small class="hint">La voz sale por la salida predeterminada de Windows. Puedes asignar un atajo a «Saltar comentario del chat» en Configuración.</small>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="row space"><h3>Últimos comentarios</h3><button id="chatClear" class="btn small ghost">Limpiar</button></div>
+        <ul id="chatList" class="chat-list"></ul>
+        <p id="chatEmpty" class="hint">Aún no han llegado comentarios.</p>
+      </div>
+    </section>
+
+    <!-- ================= CONFIGURACIÓN ================= -->
+    <section id="view-settings" class="view">
+      <header class="view-head">
+        <div>
+          <h1>Configuración</h1>
+          <p class="sub">Salidas de audio, atajos de teclado y opciones de reproducción. Haz clic en una fila para asignar un atajo; ✕ lo quita.</p>
+        </div>
+        <div class="head-actions">
+          <button id="refreshDevices" class="btn ghost">⟳ Actualizar lista</button>
+        </div>
+      </header>
+
+      <div class="cards">
+        <div class="card">
+          <h3>Dónde suenan los sonidos</h3>
+          <p class="hint">Marca una o varias salidas. Para que te oigan en Discord u OBS, marca <b>CABLE Input</b> y elige <b>CABLE Output</b> como fuente de audio en esa app.</p>
+          <div id="outputList" class="out-list"></div>
+          <div id="deviceWarn" class="warn" hidden></div>
+        </div>
+        <div class="card">
+          <h3>Reproducción</h3>
+          <label class="toggle"><input type="checkbox" id="exclusive" checked><span></span> Un solo sonido a la vez (al reproducir uno se detienen los demás)</label>
+          <label class="toggle"><input type="checkbox" id="globalHotkeys" checked><span></span> Atajos globales (funcionan aunque la app esté en segundo plano)</label>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <h3>Atajos especiales</h3>
+        <table class="hotkeys">
+          <thead><tr><th>Acción</th><th>Atajo</th><th></th></tr></thead>
+          <tbody id="actionRows"></tbody>
+        </table>
+      </div>
+
+      <div class="card table-card">
+        <h3>Atajos de sonidos</h3>
+        <table class="hotkeys">
+          <thead><tr><th>Sonido</th><th>Atajo</th><th></th></tr></thead>
+          <tbody id="soundRows"></tbody>
+        </table>
+        <p id="soundRowsEmpty" class="hint">Ningún sonido tiene atajo todavía. Asígnalo con el botón ⌨ de cada sonido en la soundboard.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Diálogo para renombrar -->
+  <dialog id="renameDlg">
+    <form method="dialog">
+      <h3 id="renameTitle">Renombrar</h3>
+      <input id="renameInput" maxlength="60" autofocus>
+      <div class="dlg-actions">
+        <button value="cancel" class="btn ghost">Cancelar</button>
+        <button value="ok" class="btn primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Diálogo para capturar un atajo -->
+  <dialog id="keyDlg">
+    <form method="dialog">
+      <h3 id="keyTitle">Asignar atajo</h3>
+      <div id="keyPreview" class="key-preview">Pulsa una tecla o combinación…</div>
+      <p class="hint">Esc para cancelar.</p>
+      <div class="dlg-actions">
+        <button value="clear" class="btn ghost">Quitar atajo</button>
+        <button value="cancel" class="btn">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="palette" class="palette" hidden>
+    <div class="palette-title">Color del nombre</div>
+    <div id="paletteGrid" class="palette-grid"></div>
+    <button id="paletteReset" class="btn ghost small">Restablecer (blanco)</button>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

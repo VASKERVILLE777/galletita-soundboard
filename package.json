@@ -1,0 +1,21 @@
+{
+  "name": "galletita",
+  "productName": "GALLETITA",
+  "version": "1.9.0",
+  "description": "Soundboard con imágenes y lector del chat del stream para Windows",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke-test",
+    "diag": "electron . --diag",
+    "cabletest": "electron . --cabletest"
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^45.5.0"
+  },
+  "dependencies": {
+    "@sapphi-red/web-noise-suppressor": "^0.4.2"
+  }
+}
