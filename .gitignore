@@ -9,6 +9,9 @@ Proyecto Final CafeTec/
 web/.taste-skill/
 web/shots/
 
+# Build (el exe generado)
+dist/
+
 # Sistema
 Thumbs.db
 desktop.ini

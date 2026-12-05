@@ -8,14 +8,36 @@
     "start": "electron .",
     "smoke": "electron . --smoke-test",
     "diag": "electron . --diag",
-    "cabletest": "electron . --cabletest"
+    "cabletest": "electron . --cabletest",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.galletita.soundboard",
+    "productName": "GALLETITA",
+    "win": {
+      "target": "portable",
+      "icon": "assets/icon.ico"
+    },
+    "portable": {
+      "artifactName": "GALLETITA-${version}.exe"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "chat-sources.js",
+      "chat-scraper.js",
+      "renderer/**",
+      "assets/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    }
   },
   "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
-    "electron": "^45.5.0"
-  },
-  "dependencies": {
-    "@sapphi-red/web-noise-suppressor": "^0.4.2"
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
   }
 }
