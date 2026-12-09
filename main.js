@@ -174,6 +174,7 @@ function windowsCaptureEffects() {
 }
 
 function setupIpc() {
+  ipcMain.handle('app:version', () => app.getVersion()); // versión de package.json
   ipcMain.handle('audio:windowsEffects', () => windowsCaptureEffects());
 
   // Grabaciones para análisis: %APPDATA%\GALLETITA\analisis\<fecha-hora>\

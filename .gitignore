@@ -17,3 +17,14 @@ Thumbs.db
 desktop.ini
 .DS_Store
 *.log
+
+# Audios y biblioteca personal: nunca se suben (la biblioteca vive en %APPDATA%\GALLETITA)
+*.mp3
+*.wav
+*.ogg
+*.flac
+*.m4a
+*.aac
+*.opus
+library/
+library.json

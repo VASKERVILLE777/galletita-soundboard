@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('resonar', {
+  appVersion: () => ipcRenderer.invoke('app:version'),
   loadLibrary: () => ipcRenderer.invoke('library:load'),
   saveLibrary: (data) => ipcRenderer.invoke('library:save', data),
   pickSounds: () => ipcRenderer.invoke('sounds:pick'),

@@ -13,7 +13,7 @@
       <img class="logo-img" src="../assets/icon.png" width="34" height="34" alt="">
       <span>GALLETITA</span>
     </div>
-    <div class="version">Versión 1.9</div>
+    <div class="version" id="appVersion">Versión 1.9.3</div>
     <nav>
       <button class="nav-item active" data-view="board">
         <span class="nav-icon">▦</span> Soundboards
@@ -40,6 +40,15 @@
           <h1 id="boardTitle">Soundboard</h1>
         </div>
         <div class="head-actions">
+          <div class="view-menu-wrap">
+            <button id="viewBtn" class="btn ghost" title="Tamaño de los sonidos">▦ Iconos medianos ▾</button>
+            <div id="viewMenu" class="view-menu" hidden>
+              <button data-size="large"><span class="vm-dot"></span><span class="vm-ico">▢</span> Iconos grandes</button>
+              <button data-size="medium"><span class="vm-dot"></span><span class="vm-ico">▫</span> Iconos medianos</button>
+              <button data-size="small"><span class="vm-dot"></span><span class="vm-ico">⁘</span> Iconos pequeños</button>
+              <button data-size="list"><span class="vm-dot"></span><span class="vm-ico">☰</span> Lista</button>
+            </div>
+          </div>
           <button id="selectBtn" class="btn ghost">☑ Seleccionar</button>
           <button id="stopAllBtn" class="btn ghost">■ Detener todo</button>
           <button id="addSoundBtn" class="btn primary">＋ Agregar sonidos</button>
@@ -197,6 +206,15 @@
     </section>
   </main>
 
+  <!-- Panel lateral de un sonido (se abre con doble clic) -->
+  <aside id="soundPanel" class="sound-panel" hidden>
+    <div class="sp-head">
+      <span>Editar sonido</span>
+      <button id="spClose" class="icon-btn" title="Cerrar (Esc)">✕</button>
+    </div>
+    <div id="spBody" class="sp-body"></div>
+  </aside>
+
   <!-- Diálogo para renombrar -->
   <dialog id="renameDlg">
     <form method="dialog">
@@ -229,6 +247,7 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+  <div id="dragGhost" class="drag-ghost"></div>
 
   <script type="module" src="app.js"></script>
 </body>

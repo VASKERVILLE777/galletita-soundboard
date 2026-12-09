@@ -25,6 +25,7 @@ const DEFAULTS = {
   ttsSkipLinks: true,
   ttsMaxLen: 200,
   ttsMaxQueue: 5,
+  viewSize: 'medium',    // tamaño de los sonidos: large | medium | small | list
 };
 
 let boards = [];          // [{ id, name, sounds }]
@@ -145,6 +146,21 @@ function renderTabs() {
     li.append(name, count, tools);
     li.addEventListener('click', () => selectBoard(b.id));
     li.addEventListener('dblclick', () => renameBoard(b));
+    // Soltar sonidos aquí los mueve a esta soundboard.
+    li.addEventListener('dragover', (e) => {
+      if (!isSoundDrag(e) || b.id === activeBoardId) return;
+      e.preventDefault(); e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      li.classList.add('drop-target');
+    });
+    li.addEventListener('dragleave', () => li.classList.remove('drop-target'));
+    li.addEventListener('drop', (e) => {
+      if (!isSoundDrag(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      li.classList.remove('drop-target');
+      const ids = dragIds || e.dataTransfer.getData(SOUND_DRAG).split(',').filter(Boolean);
+      moveSounds(ids, b);
+    });
     list.appendChild(li);
   }
   updateBoardTitle();
@@ -191,6 +207,10 @@ document.addEventListener('mousedown', (e) => {
 $('newBoardBtn').addEventListener('click', newBoard);
 
 const mediaUrl = (name) => `app://local/library/${encodeURIComponent(name)}`;
+const DEFAULT_ICON = '../assets/default-sound.png'; // icono de los sonidos sin imagen
+
+// La versión del menú lateral sale de package.json, así siempre coincide.
+api.appVersion?.().then((v) => { if (v) $('appVersion').textContent = `Versión ${v}`; });
 
 function toast(msg, ms = 3200) {
   const t = $('toast');
@@ -246,11 +266,12 @@ function renderGrid() {
       img.alt = '';
       art.append(bg, img);
     } else {
-      const h = hueFor(s.id);
-      const ini = document.createElement('span');
-      ini.className = 'initials';
-      ini.textContent = initials(s.name);
-      art.appendChild(ini);
+      // Sin imagen propia: la galleta plateada por defecto.
+      const img = document.createElement('img');
+      img.className = 'art-default';
+      img.src = DEFAULT_ICON;
+      img.alt = '';
+      art.appendChild(img);
     }
     const ind = document.createElement('span');
     ind.className = 'play-ind';
@@ -269,40 +290,59 @@ function renderGrid() {
     const check = document.createElement('span');
     check.className = 'sel-check';
     art.appendChild(check);
-    art.addEventListener('click', () => (selecting ? toggleSelected(s) : toggleSound(s)));
+    // Un clic reproduce tras una espera corta; si llega un segundo clic (doble clic)
+    // se cancela y solo se abre el panel, sin sonar.
+    art.addEventListener('click', (e) => {
+      if (selecting) { if (e.detail === 1) toggleSelected(s); return; }
+      clearTimeout(clickTimer);
+      if (e.detail > 1) return;
+      clickTimer = setTimeout(() => toggleSound(s), DBLCLICK_MS);
+    });
 
     const body = document.createElement('div');
     body.className = 'pad-body';
+    body.title = 'Doble clic para editar';
     const name = document.createElement('div');
     name.className = 'pad-name';
     name.textContent = s.name;
     name.title = s.name;
 
-    const tools = document.createElement('div');
-    tools.className = 'pad-tools';
-    const vol = document.createElement('input');
-    vol.type = 'range'; vol.min = 0; vol.max = 150; vol.value = Math.round((s.volume ?? 1) * 100);
-    vol.title = `Volumen de este sonido: ${vol.value}%`;
-    vol.addEventListener('input', () => {
-      s.volume = vol.value / 100;
-      vol.title = `Volumen de este sonido: ${vol.value}%`;
-      engine.setSoundVolume(s.id, s.volume);
-      save();
-    });
-    tools.append(
-      vol,
-      iconBtn('⌨', s.hotkey ? `Atajo: ${prettyAccel(s.hotkey)} (clic para cambiar)` : 'Asignar atajo de teclado', () => bindSound(s), s.hotkey ? 'on' : ''),
-      iconBtn('🖼', 'Cambiar imagen', () => changeImage(s)),
-      iconBtn('✎', 'Renombrar', () => renameSound(s)),
-      iconBtn('✕', 'Eliminar', () => deleteSound(s), 'danger'),
-    );
-    if (s.image) tools.insertBefore(iconBtn('⌫', 'Quitar imagen', () => removeImage(s)), tools.children[3]);
+    // Línea de información (solo lectura); los controles están en el panel lateral.
+    const meta = document.createElement('div');
+    meta.className = 'pad-meta';
+    meta.innerHTML = padMetaHtml(s);
 
-    body.append(name, tools);
+    body.append(name, meta);
     pad.append(art, body);
+    if (s.id === panelId) pad.classList.add('editing');
+    pad.addEventListener('dblclick', (e) => { if (!selecting) { e.preventDefault(); clearTimeout(clickTimer); openPanel(s.id); } });
+
+    // Arrastrar el sonido (o todos los seleccionados) a otra soundboard de la barra lateral.
+    pad.draggable = true;
+    pad.addEventListener('dragstart', (e) => {
+      clearTimeout(clickTimer);
+      const ids = selecting && selected.has(s.id) ? selectedSounds().map((x) => x.id) : [s.id];
+      dragIds = ids;
+      e.dataTransfer.setData(SOUND_DRAG, ids.join(','));
+      e.dataTransfer.effectAllowed = 'move';
+      const ghost = $('dragGhost');
+      ghost.textContent = ids.length === 1 ? s.name : `${ids.length} sonidos`;
+      e.dataTransfer.setDragImage(ghost, 12, 12);
+      document.body.classList.add('moving-sounds');
+      for (const id of ids) padEl(id)?.classList.add('drag-src');
+    });
+    pad.addEventListener('dragend', () => {
+      dragIds = null;
+      document.body.classList.remove('moving-sounds');
+      document.querySelectorAll('.drag-src').forEach((p) => p.classList.remove('drag-src'));
+      document.querySelectorAll('.board-item.drop-target').forEach((li) => li.classList.remove('drop-target'));
+    });
 
     // Arrastrar una imagen sobre un sonido para asignarla
-    pad.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); pad.classList.add('drop-target'); });
+    pad.addEventListener('dragover', (e) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault(); e.stopPropagation(); pad.classList.add('drop-target');
+    });
     pad.addEventListener('dragleave', () => pad.classList.remove('drop-target'));
     pad.addEventListener('drop', async (e) => {
       e.preventDefault(); e.stopPropagation();
@@ -322,6 +362,164 @@ function renderGrid() {
   });
   const count = document.querySelector(".board-item.active .board-count");
   if (count) count.textContent = sounds.length;
+  renderPanel();
+}
+
+// ---------------- Mover sonidos entre soundboards (arrastrar) ----------------
+const SOUND_DRAG = 'application/x-galletita-sounds';
+let dragIds = null; // ids que se están arrastrando
+const isFileDrag = (e) => [...e.dataTransfer.types].includes('Files');
+const isSoundDrag = (e) => !!dragIds || [...e.dataTransfer.types].includes(SOUND_DRAG);
+
+function moveSounds(ids, target) {
+  const from = activeBoard();
+  if (!target || target === from) return;
+  const moving = from.sounds.filter((x) => ids.includes(x.id));
+  if (!moving.length) return;
+  for (const s of moving) {
+    from.sounds.splice(from.sounds.indexOf(s), 1);
+    target.sounds.push(s);
+    selected.delete(s.id);
+  }
+  if (moving.some((s) => s.id === panelId)) closePanel();
+  save(); renderTabs(); renderGrid();
+  if (selecting) updateSelectBar();
+  toast(moving.length === 1 ? `«${moving[0].name}» movido a «${target.name}».` : `${moving.length} sonidos movidos a «${target.name}».`);
+}
+
+// ---------------- Tamaño de los sonidos (vista) ----------------
+const VIEW_SIZES = { large: 'Iconos grandes', medium: 'Iconos medianos', small: 'Iconos pequeños', list: 'Lista' };
+const VIEW_ICONS = { large: '▢', medium: '▦', small: '⁘', list: '☰' };
+function applyViewSize() {
+  const size = VIEW_SIZES[settings.viewSize] ? settings.viewSize : 'medium';
+  const grid = $('grid');
+  for (const k of Object.keys(VIEW_SIZES)) grid.classList.toggle('size-' + k, k === size);
+  $('viewBtn').textContent = `${VIEW_ICONS[size]} ${VIEW_SIZES[size]} ▾`;
+  document.querySelectorAll('#viewMenu button').forEach((b) => b.classList.toggle('on', b.dataset.size === size));
+}
+$('viewBtn').addEventListener('click', (e) => { e.stopPropagation(); $('viewMenu').hidden = !$('viewMenu').hidden; });
+document.querySelectorAll('#viewMenu button').forEach((b) => b.addEventListener('click', () => {
+  settings.viewSize = b.dataset.size;
+  $('viewMenu').hidden = true;
+  applyViewSize(); save();
+}));
+document.addEventListener('mousedown', (e) => {
+  if (!$('viewMenu').hidden && !e.target.closest('.view-menu-wrap')) $('viewMenu').hidden = true;
+});
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// El volumen solo se ve y se cambia en el panel lateral; el atajo ya aparece sobre el icono.
+function padMetaHtml() { return ''; }
+
+// ---------------- Panel lateral de un sonido (doble clic) ----------------
+let panelId = null;
+let clickTimer = null;    // clic pendiente sobre una tarjeta (se cancela si es doble clic)
+const DBLCLICK_MS = 230;  // espera para distinguir clic de doble clic
+function openPanel(id) {
+  panelId = id;
+  document.querySelectorAll('.pad.editing').forEach((p) => p.classList.remove('editing'));
+  padEl(id)?.classList.add('editing');
+  renderPanel();
+}
+function closePanel() {
+  panelId = null;
+  document.querySelectorAll('.pad.editing').forEach((p) => p.classList.remove('editing'));
+  $('soundPanel').hidden = true;
+}
+$('spClose').addEventListener('click', closePanel);
+
+function renderPanel() {
+  const panel = $('soundPanel');
+  const s = panelId && sounds.find((x) => x.id === panelId);
+  if (!s) { if (panelId) closePanel(); return; }
+  panel.hidden = false;
+  const body = $('spBody');
+  body.textContent = '';
+
+  const art = document.createElement('div');
+  art.className = 'sp-art';
+  if (s.image) {
+    art.innerHTML = `<img class="art-bg" alt=""><img class="art-fg" alt="">`;
+    art.querySelectorAll('img').forEach((i) => { i.src = mediaUrl(s.image); });
+  } else {
+    art.innerHTML = `<img class="art-default" alt="">`;
+    art.querySelector('img').src = DEFAULT_ICON;
+  }
+
+  const name = document.createElement('div');
+  name.className = 'sp-name';
+  name.textContent = s.name;
+
+  const play = document.createElement('button');
+  play.id = 'spPlay';
+  play.className = 'btn primary sp-play';
+  play.textContent = engine.isPlaying(s.id) ? '■ Detener' : '▶ Reproducir';
+  play.addEventListener('click', () => toggleSound(s));
+
+  // Volumen
+  const volSec = section('Volumen');
+  const row = document.createElement('div');
+  row.className = 'sp-vol';
+  const vol = document.createElement('input');
+  vol.type = 'range'; vol.min = 0; vol.max = 150; vol.value = Math.round((s.volume ?? 1) * 100);
+  const out = document.createElement('output');
+  out.textContent = vol.value + '%';
+  vol.addEventListener('input', () => {
+    s.volume = vol.value / 100;
+    out.textContent = vol.value + '%';
+    engine.setSoundVolume(s.id, s.volume);
+    save();
+  });
+  row.append(vol, out);
+  volSec.append(row);
+
+  // Atajo
+  const keySec = section('Atajo de teclado');
+  const keyBtn = document.createElement('button');
+  keyBtn.className = 'sp-row';
+  keyBtn.innerHTML = s.hotkey
+    ? `<kbd>${esc(prettyAccel(s.hotkey))}</kbd><small>${esc(describeScope(s.hotkey))}</small><span class="sp-go">Cambiar</span>`
+    : `<span class="sp-none">Sin atajo</span><span class="sp-go">Asignar</span>`;
+  keyBtn.addEventListener('click', () => bindSound(s));
+  keySec.append(keyBtn);
+
+  // Imagen
+  const imgSec = section('Imagen');
+  const imgRow = document.createElement('div');
+  imgRow.className = 'sp-btns';
+  imgRow.append(spBtn('🖼 ' + (s.image ? 'Cambiar' : 'Poner imagen'), () => changeImage(s)));
+  if (s.image) imgRow.append(spBtn('⌫ Quitar', () => removeImage(s), 'ghost'));
+  imgSec.append(imgRow);
+
+  // Acciones
+  const actSec = section('Sonido');
+  const actRow = document.createElement('div');
+  actRow.className = 'sp-btns';
+  actRow.append(spBtn('✎ Renombrar', () => renameSound(s)), spBtn('✕ Eliminar', () => deleteSound(s), 'danger'));
+  actSec.append(actRow);
+
+  // Cabecera compacta: imagen pequeña a la izquierda y el nombre al lado.
+  const top = document.createElement('div');
+  top.className = 'sp-top';
+  top.append(art, name);
+  body.append(top, play, volSec, keySec, imgSec, actSec);
+
+  function section(title) {
+    const d = document.createElement('div');
+    d.className = 'sp-sec';
+    const h = document.createElement('div');
+    h.className = 'sp-label';
+    h.textContent = title;
+    d.append(h);
+    return d;
+  }
+  function spBtn(text, fn, extra = '') {
+    const b = document.createElement('button');
+    b.className = 'btn small ' + extra;
+    b.textContent = text;
+    b.addEventListener('click', fn);
+    return b;
+  }
 }
 
 function iconBtn(text, title, onClick, extra = '') {
@@ -341,6 +539,7 @@ function markPlaying(id, on) {
   const ind = p.querySelector('.play-ind');
   if (ind) ind.textContent = on ? '■' : '▶';
   if (!on) { const pr = p.querySelector('.progress'); if (pr) pr.style.width = '0'; }
+  if (id === panelId && $('spPlay')) $('spPlay').textContent = on ? '■ Detener' : '▶ Reproducir';
 }
 
 // ---------------- Reproducción ----------------
@@ -743,7 +942,7 @@ $('search').addEventListener('input', renderGrid);
 
 // Arrastrar archivos de audio a la ventana
 let dragDepth = 0;
-window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+window.addEventListener('dragenter', (e) => { e.preventDefault(); if (!isFileDrag(e)) return; dragDepth++; document.body.classList.add('dragging'); });
 window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', async (e) => {
@@ -760,7 +959,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.matches('input:not([type=range]), select, textarea') || $('renameDlg').open) return;
   const accel = accelFromEvent(e);
   if (accel && !globalSet.has(accel) && hotkeyMap().has(accel)) { e.preventDefault(); handleAccel(accel); return; }
-  if (e.key === 'Escape') { if (selecting) setSelecting(false); else stopPlayback(); }
+  if (e.key === 'Escape') { if (selecting) setSelecting(false); else if (panelId) closePanel(); else stopPlayback(); }
 });
 
 // ---------------- Controles del soundboard ----------------
@@ -889,6 +1088,7 @@ async function main() {
   bindToggle('globalHotkeys', 'globalHotkeys', () => syncHotkeys());
 
   engine.setSfxVolume(settings.sfxVolume);
+  applyViewSize();
   renderGrid();
   await syncHotkeys();
   chatCtl = setupChat({ settings, save, toast, $, api });
