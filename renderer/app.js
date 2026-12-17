@@ -502,7 +502,7 @@ function renderPanel() {
   const top = document.createElement('div');
   top.className = 'sp-top';
   top.append(art, name);
-  body.append(top, play, volSec, keySec, imgSec, actSec);
+  body.append(top, play, trimSection(s, section, spBtn), volSec, keySec, imgSec, actSec);
 
   function section(title) {
     const d = document.createElement('div');
@@ -520,6 +520,108 @@ function renderPanel() {
     b.addEventListener('click', fn);
     return b;
   }
+}
+
+// ---------------- Recortar un sonido ----------------
+// Se guarda dónde empieza y dónde termina (s.trimStart / s.trimEnd, en segundos); el archivo no se toca.
+const fmtT = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+function trimSection(s, section, spBtn) {
+  const sec = section('Recortar');
+  const wrap = document.createElement('div');
+  wrap.className = 'sp-trim';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'sp-wave';
+  const hIni = document.createElement('div');
+  const hFin = document.createElement('div');
+  hIni.className = 'sp-handle ini';
+  hFin.className = 'sp-handle fin';
+  hIni.title = 'Inicio: arrástrala';
+  hFin.title = 'Final: arrástrala';
+  wrap.append(canvas, hIni, hFin);
+  const info = document.createElement('div');
+  info.className = 'sp-trim-info';
+  info.textContent = 'Cargando…';
+  const btns = document.createElement('div');
+  btns.className = 'sp-btns';
+  const reset = spBtn('↺ Restablecer', () => {
+    delete s.trimStart; delete s.trimEnd;
+    save(); dibujar();
+  }, 'ghost');
+  btns.append(reset);
+  sec.append(wrap, info, btns);
+
+  let dur = 0, picos = null;
+  const ini = () => Math.min(s.trimStart || 0, dur);
+  const fin = () => (s.trimEnd == null ? dur : Math.min(s.trimEnd, dur));
+
+  function dibujar() {
+    if (!dur) return;
+    const w = (canvas.width = Math.round(canvas.clientWidth * devicePixelRatio));
+    const h = (canvas.height = Math.round(canvas.clientHeight * devicePixelRatio));
+    const g = canvas.getContext('2d');
+    const a = (ini() / dur) * w, b = (fin() / dur) * w;
+    for (let x = 0; x < w; x++) {
+      const p = picos[Math.floor((x / w) * picos.length)] || 0;
+      const alto = Math.max(1, p * h * 0.9);
+      g.fillStyle = x >= a && x <= b ? '#e9e9ee' : '#4a4a55';
+      g.fillRect(x, (h - alto) / 2, 1, alto);
+    }
+    hIni.style.left = (ini() / dur) * 100 + '%';
+    hFin.style.left = (fin() / dur) * 100 + '%';
+    const recortado = ini() > 0 || fin() < dur;
+    info.textContent = `${fmtT(ini())} – ${fmtT(fin())}  ·  ${(fin() - ini()).toFixed(1)} s` + (recortado ? '' : ' (completo)');
+    reset.disabled = !recortado;
+  }
+
+  // Arrastrar una barra (o pulsar en la onda: mueve la barra más cercana).
+  function mover(e, cual) {
+    const r = canvas.getBoundingClientRect();
+    const t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur;
+    const MIN = 0.1;
+    if (cual === 'ini') s.trimStart = Math.min(t, fin() - MIN);
+    else s.trimEnd = Math.max(t, ini() + MIN);
+    if (s.trimStart <= 0.001) delete s.trimStart;
+    if (s.trimEnd != null && s.trimEnd >= dur - 0.001) delete s.trimEnd;
+    dibujar();
+  }
+  function empezar(e, cual) {
+    if (!dur) return;
+    e.preventDefault();
+    if (!cual) {
+      const r = canvas.getBoundingClientRect();
+      const t = ((e.clientX - r.left) / r.width) * dur;
+      cual = Math.abs(t - ini()) <= Math.abs(t - fin()) ? 'ini' : 'fin';
+    }
+    if (engine.isPlaying(s.id)) engine.stop(s.id);
+    mover(e, cual);
+    const mv = (ev) => mover(ev, cual);
+    const up = () => {
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+      save();
+    };
+    addEventListener('pointermove', mv);
+    addEventListener('pointerup', up);
+  }
+  hIni.addEventListener('pointerdown', (e) => { e.stopPropagation(); empezar(e, 'ini'); });
+  hFin.addEventListener('pointerdown', (e) => { e.stopPropagation(); empezar(e, 'fin'); });
+  canvas.addEventListener('pointerdown', (e) => empezar(e, null));
+
+  engine.loadBuffer(mediaUrl(s.audio)).then((buf) => {
+    dur = buf.duration;
+    // Picos de 400 tramos, normalizados para que la onda se vea aunque el sonido sea flojo.
+    const N = 400, datos = buf.getChannelData(0), paso = Math.max(1, Math.floor(datos.length / N));
+    picos = new Float32Array(N);
+    let max = 0;
+    for (let i = 0; i < N; i++) {
+      let p = 0;
+      for (let j = i * paso, f = Math.min(datos.length, j + paso); j < f; j += 4) p = Math.max(p, Math.abs(datos[j]));
+      picos[i] = p; max = Math.max(max, p);
+    }
+    if (max > 0) for (let i = 0; i < N; i++) picos[i] /= max;
+    requestAnimationFrame(dibujar);
+  }).catch(() => { info.textContent = 'No se pudo leer el audio'; });
+  return sec;
 }
 
 function iconBtn(text, title, onClick, extra = '') {
@@ -562,7 +664,7 @@ async function playSound(s, offset = 0) {
   try {
     const ok = await engine.play(s.id, mediaUrl(s.audio), s.volume ?? 1, () => {
       if (!engine.isPlaying(s.id)) { playInfo.delete(s.id); markPlaying(s.id, false); }
-    }, { exclusive: settings.exclusive, offset });
+    }, { exclusive: settings.exclusive, offset, trimStart: s.trimStart || 0, trimEnd: s.trimEnd ?? null });
     if (!ok) return;
     const info = engine.info(s.id);
     playInfo.set(s.id, { start: info.startedAt, duration: info.duration });

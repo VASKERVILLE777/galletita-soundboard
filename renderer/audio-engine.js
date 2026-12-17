@@ -154,25 +154,42 @@ export class AudioEngine {
   isPlaying(id) { return this.playing.has(id); }
 
   // exclusive: detiene todos los demás sonidos (la última petición gana).
-  // offset: segundos desde los que empezar (para reanudar tras una pausa).
-  async play(id, url, volume = 1, onEnd, { exclusive = false, offset = 0 } = {}) {
+  // offset: segundos desde los que empezar, contados desde el inicio del recorte (para reanudar tras una pausa).
+  // trimStart / trimEnd: recorte en segundos; el archivo no se modifica. trimEnd null = hasta el final.
+  async play(id, url, volume = 1, onEnd, { exclusive = false, offset = 0, trimStart = 0, trimEnd = null } = {}) {
     const token = (this._playToken = (this._playToken || 0) + 1);
     await this.resume();
     const buffer = await this.loadBuffer(url);
     if (exclusive && token !== this._playToken) return false; // llegó otra petición mientras cargaba
     if (exclusive) this.stopAll(); else this.stop(id);
+    const ini = Math.max(0, Math.min(trimStart || 0, buffer.duration - 0.05));
+    const fin = trimEnd == null ? buffer.duration : Math.max(ini + 0.05, Math.min(trimEnd, buffer.duration));
+    const dur = fin - ini;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     const gain = this.ctx.createGain();
     gain.gain.value = volume;
-    src.connect(gain).connect(this.sfxBus);
+    // Envolvente de 5 ms en los cortes para que no suene un «clic» al empezar o terminar a mitad de onda.
+    const env = this.ctx.createGain();
+    src.connect(env).connect(gain).connect(this.sfxBus);
     src.onended = () => {
       if (this.playing.get(id)?.src === src) this.playing.delete(id);
       onEnd && onEnd();
     };
-    const off = Math.max(0, Math.min(offset, buffer.duration - 0.01));
-    this.playing.set(id, { src, gain, startedAt: this.ctx.currentTime - off, duration: buffer.duration });
-    src.start(0, off);
+    const off = Math.max(0, Math.min(offset, dur - 0.01));
+    const now = this.ctx.currentTime;
+    const FADE = 0.005;
+    if (ini > 0 || off > 0) {
+      env.gain.setValueAtTime(0, now);
+      env.gain.linearRampToValueAtTime(1, now + FADE);
+    }
+    if (fin < buffer.duration) {
+      const finAt = now + (dur - off);
+      env.gain.setValueAtTime(1, Math.max(now + FADE, finAt - FADE));
+      env.gain.linearRampToValueAtTime(0, finAt);
+    }
+    this.playing.set(id, { src, gain, startedAt: now - off, duration: dur });
+    src.start(0, ini + off, dur - off);
     return true;
   }
 
