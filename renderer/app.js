@@ -26,6 +26,7 @@ const DEFAULTS = {
   ttsMaxLen: 200,
   ttsMaxQueue: 5,
   viewSize: 'medium',    // tamaño de los sonidos: large | medium | small | list
+  listSort: null,        // orden en la vista de lista: { by: 'name' | 'date', dir: 'asc' | 'desc' } (null = orden propio)
 };
 
 let boards = [];          // [{ id, name, sounds }]
@@ -243,19 +244,28 @@ function renderGrid() {
   const grid = $('grid');
   const q = $('search').value.trim().toLowerCase();
   grid.textContent = '';
-  const list = sounds.filter((s) => !q || s.name.toLowerCase().includes(q));
+  const list = sortForList(sounds.filter((s) => !q || s.name.toLowerCase().includes(q)));
   $('emptyState').hidden = sounds.length > 0;
 
   // Encabezado de columnas (solo se ve en la vista de lista, como en el Explorador).
   if (list.length) {
     const head = document.createElement('div');
     head.className = 'list-head';
-    for (const [cls, txt] of [['lc-name', 'Nombre'], ['lc-date', 'Fecha de modificación'], ['lc-type', 'Tipo'], ['lc-size', 'Tamaño']]) {
+    head.title = 'Clic para ordenar';
+    const sort = settings.listSort;
+    for (const [cls, txt, by] of [['lc-name', 'Nombre', 'name'], ['lc-date', 'Fecha de modificación', 'date'], ['lc-type', 'Tipo'], ['lc-size', 'Tamaño']]) {
       const c = document.createElement('span');
       c.className = cls;
       c.textContent = txt;
+      if (sort && sort.by === by) {
+        const arrow = document.createElement('span');
+        arrow.className = 'sort-arrow';
+        arrow.textContent = sort.dir === 'desc' ? '˅' : '˄';
+        c.appendChild(arrow);
+      }
       head.appendChild(c);
     }
+    head.addEventListener('click', (e) => { e.stopPropagation(); openSortMenu(e.clientX, e.clientY); });
     grid.appendChild(head);
   }
   loadFileStats(list);
@@ -405,6 +415,8 @@ async function loadFileStats(list) {
   if (!missing.length || !api.statFiles) return;
   const res = await api.statFiles(missing);
   for (const n of missing) fileStats.set(n, res[n] || null);
+  // Si la lista está ordenada por fecha, reordenar ahora que ya se conocen las fechas.
+  if (listSortActive() && settings.listSort.by === 'date') { renderGrid(); return; }
   for (const s of list) {
     const st = fileStats.get(s.audio);
     const row = padEl(s.id);
@@ -413,6 +425,50 @@ async function loadFileStats(list) {
     row.querySelector('.list-cols .lc-size').textContent = fmtSize(st.size);
   }
 }
+// ---------------- Ordenar la vista de lista (clic en los encabezados) ----------------
+const listSortActive = () => settings.viewSize === 'list' && settings.listSort && ['name', 'date'].includes(settings.listSort.by);
+const nameCollator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+function sortForList(list) {
+  if (!listSortActive()) return list;
+  const { by, dir } = settings.listSort;
+  const sign = dir === 'desc' ? -1 : 1;
+  const mtime = (s) => fileStats.get(s.audio)?.mtime || 0;
+  return [...list].sort((a, b) => sign * (by === 'date' ? mtime(a) - mtime(b) : nameCollator.compare(a.name, b.name)));
+}
+function openSortMenu(x, y) {
+  let menu = $('sortMenu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'sortMenu';
+    menu.className = 'view-menu sort-menu';
+    document.body.appendChild(menu);
+    document.addEventListener('mousedown', (e) => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true; });
+    window.addEventListener('blur', () => { menu.hidden = true; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.hidden = true; });
+  }
+  const sort = settings.listSort || { by: null, dir: 'asc' };
+  menu.textContent = '';
+  const item = (label, on, fn) => {
+    const b = document.createElement('button');
+    b.className = on ? 'on' : '';
+    const dot = document.createElement('span');
+    dot.className = 'vm-dot';
+    b.append(dot, label);
+    b.addEventListener('click', () => { fn(); menu.hidden = true; save(); renderGrid(); });
+    menu.appendChild(b);
+  };
+  const set = (patch) => { settings.listSort = { by: sort.by || 'name', dir: sort.dir || 'asc', ...patch }; };
+  item('Nombre', sort.by === 'name', () => set({ by: 'name' }));
+  item('Fecha de modificación', sort.by === 'date', () => set({ by: 'date' }));
+  menu.appendChild(Object.assign(document.createElement('div'), { className: 'menu-sep' }));
+  item('Ascendente', sort.dir !== 'desc', () => set({ dir: 'asc' }));
+  item('Descendente', sort.dir === 'desc', () => set({ dir: 'desc' }));
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
+  menu.style.top = Math.min(y + 4, innerHeight - r.height - 8) + 'px';
+}
+
 function fmtDate(ms) {
   const d = new Date(ms);
   const p2 = (n) => String(n).padStart(2, '0');
@@ -468,7 +524,7 @@ $('viewBtn').addEventListener('click', (e) => { e.stopPropagation(); $('viewMenu
 document.querySelectorAll('#viewMenu button').forEach((b) => b.addEventListener('click', () => {
   settings.viewSize = b.dataset.size;
   $('viewMenu').hidden = true;
-  applyViewSize(); save();
+  applyViewSize(); save(); renderGrid();
 }));
 document.addEventListener('mousedown', (e) => {
   if (!$('viewMenu').hidden && !e.target.closest('.view-menu-wrap')) $('viewMenu').hidden = true;

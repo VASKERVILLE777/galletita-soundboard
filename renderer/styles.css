@@ -397,6 +397,11 @@ body.selecting .pad .play-ind { display: none; }
 .grid.size-list .lc-type { width: 120px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grid.size-list .lc-size { width: 80px; flex: none; text-align: right; white-space: nowrap; }
 .grid.size-list .list-head .lc-size { text-align: right; }
+.grid.size-list .list-head { cursor: pointer; }
+.grid.size-list .list-head:hover { color: #fff; background: rgba(255,255,255,.05); }
+.list-head .sort-arrow { margin-left: 6px; font-size: 11px; }
+.sort-menu { position: fixed; right: auto; top: 0; left: 0; min-width: 210px; z-index: 60; }
+.sort-menu .menu-sep { height: 1px; background: var(--line); margin: 5px 4px; }
 
 /* ---------- Mover sonidos a otra soundboard ---------- */
 .pad[draggable=true] { cursor: grab; }
