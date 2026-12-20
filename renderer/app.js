@@ -246,6 +246,20 @@ function renderGrid() {
   const list = sounds.filter((s) => !q || s.name.toLowerCase().includes(q));
   $('emptyState').hidden = sounds.length > 0;
 
+  // Encabezado de columnas (solo se ve en la vista de lista, como en el Explorador).
+  if (list.length) {
+    const head = document.createElement('div');
+    head.className = 'list-head';
+    for (const [cls, txt] of [['lc-name', 'Nombre'], ['lc-date', 'Fecha de modificación'], ['lc-type', 'Tipo'], ['lc-size', 'Tamaño']]) {
+      const c = document.createElement('span');
+      c.className = cls;
+      c.textContent = txt;
+      head.appendChild(c);
+    }
+    grid.appendChild(head);
+  }
+  loadFileStats(list);
+
   list.forEach((s) => {
     const pad = document.createElement('div');
     pad.className = 'pad' + (engine.isPlaying(s.id) ? ' playing' : '') + (selected.has(s.id) ? ' selected' : '');
@@ -312,7 +326,26 @@ function renderGrid() {
     meta.className = 'pad-meta';
     meta.innerHTML = padMetaHtml(s);
 
-    body.append(name, meta);
+    // Columnas de la vista de lista: fecha, tipo y tamaño del archivo.
+    const cols = document.createElement('div');
+    cols.className = 'list-cols';
+    const st = fileStats.get(s.audio);
+    for (const [cls, txt] of [['lc-date', st ? fmtDate(st.mtime) : ''], ['lc-type', fileType(s.audio)], ['lc-size', st ? fmtSize(st.size) : '']]) {
+      const c = document.createElement('span');
+      c.className = cls;
+      c.textContent = txt;
+      cols.appendChild(c);
+    }
+
+    body.append(name, meta, cols);
+    // En la vista de lista toda la fila reproduce con un clic (no solo el icono).
+    body.addEventListener('click', (e) => {
+      if (!$('grid').classList.contains('size-list')) return;
+      if (selecting) { if (e.detail === 1) toggleSelected(s); return; }
+      clearTimeout(clickTimer);
+      if (e.detail > 1) return;
+      clickTimer = setTimeout(() => toggleSound(s), DBLCLICK_MS);
+    });
     pad.append(art, body);
     if (s.id === panelId) pad.classList.add('editing');
     pad.addEventListener('dblclick', (e) => { if (!selecting) { e.preventDefault(); clearTimeout(clickTimer); openPanel(s.id); } });
@@ -363,6 +396,40 @@ function renderGrid() {
   const count = document.querySelector(".board-item.active .board-count");
   if (count) count.textContent = sounds.length;
   renderPanel();
+}
+
+// ---------------- Datos de archivo para la vista de lista ----------------
+const fileStats = new Map(); // nombre en la biblioteca → { size, mtime }
+async function loadFileStats(list) {
+  const missing = [...new Set(list.map((s) => s.audio).filter((n) => n && !fileStats.has(n)))];
+  if (!missing.length || !api.statFiles) return;
+  const res = await api.statFiles(missing);
+  for (const n of missing) fileStats.set(n, res[n] || null);
+  for (const s of list) {
+    const st = fileStats.get(s.audio);
+    const row = padEl(s.id);
+    if (!st || !row) continue;
+    row.querySelector('.list-cols .lc-date').textContent = fmtDate(st.mtime);
+    row.querySelector('.list-cols .lc-size').textContent = fmtSize(st.size);
+  }
+}
+function fmtDate(ms) {
+  const d = new Date(ms);
+  const p2 = (n) => String(n).padStart(2, '0');
+  const h = d.getHours() % 12 || 12;
+  return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(h)}:${p2(d.getMinutes())} ${d.getHours() < 12 ? 'a. m.' : 'p. m.'}`;
+}
+function fmtSize(b) {
+  if (b < 1024) return `${b} bytes`;
+  const units = ['KB', 'MB', 'GB'];
+  let v = b / 1024, i = 0;
+  while (v >= 1000 && i < units.length - 1) { v /= 1024; i++; }
+  const txt = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  return `${txt} ${units[i]}`;
+}
+function fileType(name) {
+  const ext = (String(name || '').split('.').pop() || '').toUpperCase();
+  return ext ? `Audio ${ext}` : 'Audio';
 }
 
 // ---------------- Mover sonidos entre soundboards (arrastrar) ----------------

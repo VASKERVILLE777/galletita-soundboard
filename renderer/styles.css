@@ -374,15 +374,29 @@ body.selecting .pad .play-ind { display: none; }
 .grid.size-small .pad-name { font-size: 12px; }
 .grid.size-small .pad .key { font-size: 9px; padding: 0 4px; }
 .grid.size-small .play-ind { width: 20px; height: 20px; font-size: 8px; }
-/* Lista */
-.grid.size-list { grid-template-columns: 1fr; gap: 6px; }
-.grid.size-list .pad { flex-direction: row; align-items: stretch; }
-.grid.size-list .pad-art { width: 64px; height: 44px; flex: none; border-bottom: 0; border-right: 1px solid var(--line); padding-top: 0; }
-.grid.size-list .pad-art img.art-default { padding: 5px; }
-.grid.size-list .pad .key { display: none; }
-.grid.size-list .play-ind { width: 22px; height: 22px; font-size: 8px; inset: auto 4px 4px auto; }
-.grid.size-list .pad-body { flex: 1; min-width: 0; flex-direction: row; align-items: center; padding: 0 12px; }
-.grid.size-list .pad-name { flex: 1; font-size: 13.5px; }
+/* Lista: filas compactas al estilo "Detalles" del Explorador de Windows */
+.list-head, .list-cols { display: none; }
+.grid.size-list { display: flex; flex-direction: column; gap: 0; }
+.grid.size-list .list-head { display: flex; align-items: center; height: 28px; padding: 0 10px 0 38px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; user-select: none; position: sticky; top: 0; z-index: 2; background: #000; }
+.grid.size-list .list-head .lc-name { flex: 1; min-width: 0; }
+.grid.size-list .pad { flex-direction: row; align-items: center; height: 28px; background: transparent; border: 1px solid transparent; border-radius: 4px; overflow: visible; box-shadow: none; padding: 0 10px 0 8px; }
+.grid.size-list .pad:hover { background: rgba(255,255,255,.07); border-color: transparent; }
+.grid.size-list .pad.playing, .grid.size-list .pad.editing, .grid.size-list .pad.selected { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.35); box-shadow: none; }
+.grid.size-list .pad.drop-target { border-color: #fff; border-style: dashed; }
+.grid.size-list .pad-art { width: 20px; height: 20px; flex: none; border: 0; border-radius: 3px; padding: 0; background: transparent; position: relative; overflow: hidden; }
+.grid.size-list .pad-art:active { transform: none; }
+.grid.size-list .pad-art img.art-bg { display: none; }
+.grid.size-list .pad-art img.art-fg { object-fit: cover; padding: 0; }
+.grid.size-list .pad-art img.art-default { padding: 0; }
+.grid.size-list .pad .key, .grid.size-list .play-ind, .grid.size-list .sel-check, .grid.size-list .pad-meta { display: none; }
+.grid.size-list .pad .progress { display: none; }
+.grid.size-list .pad-body { flex: 1; min-width: 0; flex-direction: row; align-items: center; gap: 0; padding: 0 0 0 10px; height: 100%; cursor: pointer; }
+.grid.size-list .pad-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 400; padding-right: 12px; }
+.grid.size-list .list-cols { display: flex; align-items: center; flex: none; font-size: 12.5px; color: var(--muted); }
+.grid.size-list .lc-date { width: 170px; flex: none; white-space: nowrap; }
+.grid.size-list .lc-type { width: 120px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid.size-list .lc-size { width: 80px; flex: none; text-align: right; white-space: nowrap; }
+.grid.size-list .list-head .lc-size { text-align: right; }
 
 /* ---------- Mover sonidos a otra soundboard ---------- */
 .pad[draggable=true] { cursor: grab; }

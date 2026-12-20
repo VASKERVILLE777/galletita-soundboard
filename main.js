@@ -238,6 +238,19 @@ function setupIpc() {
 
   ipcMain.handle('image:addPath', (_e, p) => (p && extOk(p, IMAGE_EXT) && fs.existsSync(p) ? copyIntoLibrary(p) : null));
 
+  // Tamaño y fecha de modificación de los archivos de la biblioteca (vista de lista).
+  ipcMain.handle('library:stat', (_e, names) => {
+    const out = {};
+    for (const n of Array.isArray(names) ? names : []) {
+      if (!n) continue;
+      try {
+        const st = fs.statSync(path.join(LIB_DIR, path.basename(n)));
+        out[n] = { size: st.size, mtime: st.mtimeMs };
+      } catch { /* el archivo ya no existe */ }
+    }
+    return out;
+  });
+
   ipcMain.handle('library:deleteFiles', (_e, names) => {
     for (const n of names || []) {
       if (!n) continue;

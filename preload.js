@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('resonar', {
   addSoundPaths: (paths) => ipcRenderer.invoke('sounds:addPaths', paths),
   pickImage: () => ipcRenderer.invoke('image:pick'),
   addImagePath: (p) => ipcRenderer.invoke('image:addPath', p),
+  statFiles: (names) => ipcRenderer.invoke('library:stat', names),
   deleteFiles: (names) => ipcRenderer.invoke('library:deleteFiles', names),
   pathForFile: (file) => webUtils.getPathForFile(file),
   setHotkeys: (cfg) => ipcRenderer.invoke('hotkeys:set', cfg),
