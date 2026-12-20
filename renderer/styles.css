@@ -410,3 +410,21 @@ body.moving-sounds .board-item:not(.active) { border-color: rgba(255,255,255,.35
 .board-item.drop-target { background: #fff; border-style: solid !important; border-color: #fff !important; }
 .board-item.drop-target .board-name, .board-item.drop-target .board-count { color: #000 !important; }
 .drag-ghost { position: fixed; top: -100px; left: -100px; padding: 6px 12px; background: #fff; color: #000; border-radius: 8px; font-weight: 700; font-size: 13px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Casillas de selección en la vista de lista ---------- */
+.list-check { display: none; }
+body.selecting .grid.size-list .list-check { display: grid; place-items: center; order: -1; flex: none; width: 16px; height: 16px; margin-right: 10px; border: 1.5px solid rgba(255,255,255,.7); border-radius: 3px; cursor: pointer; }
+body.selecting .grid.size-list .pad.selected .list-check { background: #fff; border-color: #fff; }
+body.selecting .grid.size-list .pad.selected .list-check::after { content: "✓"; color: #000; font: 800 11px/1 system-ui; }
+body.selecting .grid.size-list .list-head { padding-left: 64px; }
+
+/* ---------- Menú contextual (clic derecho en un sonido) ---------- */
+.ctx-menu { position: fixed; right: auto; top: 0; left: 0; min-width: 190px; z-index: 70; }
+.ctx-menu .ctx-panel { z-index: 71; max-height: 60vh; overflow-y: auto; }
+.ctx-menu button { width: 100%; justify-content: space-between; }
+.ctx-menu button:disabled { opacity: .4; cursor: default; }
+.ctx-menu button:disabled:hover { background: none; }
+.ctx-menu button.danger { color: #ff6b6b; }
+.ctx-menu .ctx-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.ctx-menu .ctx-arrow { color: var(--muted); font-size: 16px; line-height: 1; }
+.ctx-menu .menu-sep { height: 1px; background: var(--line); margin: 5px 4px; }

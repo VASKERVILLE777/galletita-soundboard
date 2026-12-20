@@ -348,6 +348,11 @@ function renderGrid() {
     }
 
     body.append(name, meta, cols);
+    // Casilla de selección para la vista de lista (en las otras vistas está sobre la imagen).
+    const lcheck = document.createElement('span');
+    lcheck.className = 'list-check';
+    lcheck.addEventListener('click', (e) => { if (selecting) { e.stopPropagation(); toggleSelected(s); } });
+    pad.appendChild(lcheck);
     // En la vista de lista toda la fila reproduce con un clic (no solo el icono).
     body.addEventListener('click', (e) => {
       if (!$('grid').classList.contains('size-list')) return;
@@ -358,6 +363,7 @@ function renderGrid() {
     });
     pad.append(art, body);
     if (s.id === panelId) pad.classList.add('editing');
+    pad.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(clickTimer); openSoundMenu(s, e.clientX, e.clientY); });
     pad.addEventListener('dblclick', (e) => { if (!selecting) { e.preventDefault(); clearTimeout(clickTimer); openPanel(s.id); } });
 
     // Arrastrar el sonido (o todos los seleccionados) a otra soundboard de la barra lateral.
@@ -1119,6 +1125,118 @@ function deleteSound(s) {
 
 $('stopAllBtn').addEventListener('click', () => stopPlayback());
 
+// ---------------- Menú contextual de un sonido (clic derecho) ----------------
+function deleteSounds(list) {
+  if (!list.length) return;
+  if (list.length === 1) { deleteSound(list[0]); return; }
+  if (!confirm(`¿Eliminar ${list.length} sonidos de esta soundboard? No se puede deshacer.`)) return;
+  const files = [];
+  for (const s of list) {
+    engine.stop(s.id);
+    engine.forget(mediaUrl(s.audio));
+    files.push(s.audio, s.image);
+    const i = sounds.indexOf(s);
+    if (i >= 0) sounds.splice(i, 1);
+    selected.delete(s.id);
+    if (s.id === panelId) closePanel();
+  }
+  releaseFiles(files);
+  save(); renderGrid(); renderTabs(); syncHotkeys();
+  if (selecting) updateSelectBar();
+  toast(`${list.length} sonidos eliminados.`);
+}
+// Copia sonidos a una soundboard (puede ser la misma). Comparten los archivos de la
+// biblioteca, que solo se borran cuando ningún sonido los usa. El atajo no se copia.
+function copySounds(list, target) {
+  if (!target || !list.length) return;
+  const copies = list.map((s) => {
+    const c = JSON.parse(JSON.stringify(s));
+    c.id = crypto.randomUUID();
+    delete c.hotkey;
+    if (target === activeBoard()) c.name = s.name + ' (copia)';
+    return c;
+  });
+  target.sounds.push(...copies);
+  save(); renderTabs(); renderGrid();
+  toast(copies.length === 1 ? `«${list[0].name}» copiado a «${target.name}».` : `${copies.length} sonidos copiados a «${target.name}».`);
+}
+function closeSoundMenu() {
+  const m = $('soundMenu');
+  if (m) m.hidden = true;
+}
+function openSoundMenu(s, x, y) {
+  let menu = $('soundMenu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'soundMenu';
+    menu.className = 'view-menu ctx-menu';
+    document.body.appendChild(menu);
+    document.addEventListener('mousedown', (e) => { if (!menu.hidden && !menu.contains(e.target)) closeSoundMenu(); });
+    window.addEventListener('blur', closeSoundMenu);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSoundMenu(); });
+    document.addEventListener('scroll', closeSoundMenu, true);
+  }
+  // Si el sonido es parte de la selección, el menú actúa sobre todos los seleccionados.
+  const list = selecting && selected.has(s.id) ? selectedSounds() : [s];
+  const many = list.length > 1;
+  const cur = activeBoard();
+  menu.textContent = '';
+  const item = (label, fn, opts = {}) => {
+    const b = document.createElement('button');
+    if (opts.danger) b.classList.add('danger');
+    b.disabled = !!opts.disabled;
+    const txt = document.createElement('span');
+    txt.className = 'ctx-label';
+    txt.textContent = label;
+    b.appendChild(txt);
+    if (fn) b.addEventListener('click', () => { closeSoundMenu(); fn(); });
+    return b;
+  };
+  const sub = (label, entries) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'ctx-sub';
+    const b = item(label, null, { disabled: !entries.length });
+    const arrow = document.createElement('span');
+    arrow.className = 'ctx-arrow';
+    arrow.textContent = '›';
+    b.appendChild(arrow);
+    const panel = document.createElement('div');
+    panel.className = 'view-menu ctx-menu ctx-panel';
+    panel.hidden = true;
+    for (const [txt, fn] of entries) panel.appendChild(item(txt, fn));
+    const show = () => {
+      if (!entries.length) return;
+      menu.querySelectorAll('.ctx-panel').forEach((p) => { if (p !== panel) p.hidden = true; });
+      panel.hidden = false;
+      const r = b.getBoundingClientRect();
+      const pr = panel.getBoundingClientRect();
+      const left = r.right + pr.width + 4 > innerWidth ? r.left - pr.width - 4 : r.right + 4;
+      panel.style.left = left + 'px';
+      panel.style.top = Math.max(8, Math.min(r.top - 5, innerHeight - pr.height - 8)) + 'px';
+    };
+    b.addEventListener('mouseenter', show);
+    b.addEventListener('click', show);
+    wrap.append(b, panel);
+    return wrap;
+  };
+  const hideSubs = () => menu.querySelectorAll('.ctx-panel').forEach((p) => { p.hidden = true; });
+
+  const modify = item('Modificar', () => openPanel(s.id), { disabled: many });
+  modify.addEventListener('mouseenter', hideSubs);
+  menu.appendChild(modify);
+  menu.appendChild(sub('Copiar a', boards.map((b) => [b === cur ? `${b.name} (esta)` : b.name, () => copySounds(list, b)])));
+  menu.appendChild(sub('Mover a', boards.filter((b) => b !== cur).map((b) => [b.name, () => moveSounds(list.map((x) => x.id), b)])));
+  menu.appendChild(Object.assign(document.createElement('div'), { className: 'menu-sep' }));
+  const del = item(many ? `Eliminar ${list.length} sonidos` : 'Eliminar', () => deleteSounds(list), { danger: true });
+  del.addEventListener('mouseenter', hideSubs);
+  menu.appendChild(del);
+
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+}
+
 // ---------------- Selección de varios sonidos ----------------
 let selecting = false;
 const selected = new Set(); // ids
@@ -1151,7 +1269,7 @@ $('selectBtn').addEventListener('click', () => setSelecting(!selecting));
 // Un clic en cualquier otra parte del programa termina la selección.
 document.addEventListener('click', (e) => {
   if (!selecting || !e.isTrusted) return;
-  if (e.target.closest('.pad-art, #selectBar, #selectBtn, dialog')) return;
+  if (e.target.closest('.pad-art, .list-check, #grid.size-list .pad, #selectBar, #selectBtn, #soundMenu, dialog')) return;
   setSelecting(false);
 });
 $('selAll').addEventListener('click', () => {
