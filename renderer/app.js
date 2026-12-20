@@ -145,8 +145,9 @@ function renderTabs() {
       iconBtn('✕', 'Eliminar', () => deleteBoard(b), 'danger'),
     );
     li.append(name, count, tools);
-    li.addEventListener('click', () => selectBoard(b.id));
+    li.addEventListener('click', () => { if (!boardDragJustEnded) selectBoard(b.id); });
     li.addEventListener('dblclick', () => renameBoard(b));
+    li.addEventListener('pointerdown', (e) => startBoardDrag(e, li));
     // Soltar sonidos aquí los mueve a esta soundboard.
     li.addEventListener('dragover', (e) => {
       if (!isSoundDrag(e) || b.id === activeBoardId) return;
@@ -165,6 +166,52 @@ function renderTabs() {
     list.appendChild(li);
   }
   updateBoardTitle();
+}
+
+// Reordenar soundboards: mantener presionada una y arrastrarla arriba o abajo.
+let boardDragJustEnded = false;
+function startBoardDrag(e, li) {
+  if (e.button !== 0 || e.target.closest('button')) return;
+  const list = $('boardList');
+  const startY = e.clientY;
+  let origTop = 0, dragging = false;
+  const move = (ev) => {
+    if (!dragging) {
+      if (Math.abs(ev.clientY - startY) < 6) return;
+      dragging = true;
+      origTop = li.offsetTop;
+      li.classList.add('board-dragging');
+      document.body.classList.add('reordering-boards');
+      try { li.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
+    }
+    ev.preventDefault();
+    // Colocar la soundboard antes de la primera cuya mitad quede debajo del puntero.
+    const others = [...list.children].filter((x) => x !== li);
+    const before = others.find((x) => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+    if (before ? li.nextElementSibling !== before : list.lastElementChild !== li) list.insertBefore(li, before || null);
+    li.style.transform = `translateY(${ev.clientY - startY - (li.offsetTop - origTop)}px)`;
+  };
+  const up = () => {
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    if (!dragging) return;
+    li.style.transform = '';
+    li.classList.remove('board-dragging');
+    document.body.classList.remove('reordering-boards');
+    const order = [...list.children].map((x) => x.dataset.id);
+    const changed = order.some((id, i) => boards[i]?.id !== id);
+    if (changed) {
+      boards.sort((a, b2) => order.indexOf(a.id) - order.indexOf(b2.id));
+      save();
+    }
+    boardDragJustEnded = true;
+    setTimeout(() => { boardDragJustEnded = false; }, 0);
+    renderTabs();
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
 }
 
 function updateBoardTitle() {
@@ -1266,9 +1313,57 @@ function updateSelectBar() {
   $('selAll').textContent = all ? 'Quitar todos' : 'Seleccionar todos';
 }
 $('selectBtn').addEventListener('click', () => setSelecting(!selecting));
+
+// Seleccionar arrastrando el ratón desde un espacio vacío (rectángulo de selección, como en el Explorador).
+let marqueeJustEnded = false;
+document.querySelector('main').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !$('view-board').classList.contains('active')) return;
+  if (e.target.closest('.pad, button, input, select, textarea, a, label, .board-bar, #selectBar, .view-head, .list-head, .view-menu, #soundPanel, dialog')) return;
+  const x0 = e.clientX, y0 = e.clientY;
+  const additive = e.ctrlKey || e.shiftKey;
+  let box = null, base = null, startedSelecting = false;
+  const move = (ev) => {
+    if (!box) {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      if (!selecting) { setSelecting(true); startedSelecting = true; }
+      base = additive ? new Set(selected) : new Set();
+      box = document.createElement('div');
+      box.className = 'marquee';
+      document.body.appendChild(box);
+      document.body.classList.add('marquee-on');
+    }
+    ev.preventDefault();
+    const l = Math.min(x0, ev.clientX), t = Math.min(y0, ev.clientY);
+    const r = Math.max(x0, ev.clientX), b = Math.max(y0, ev.clientY);
+    Object.assign(box.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
+    selected.clear();
+    for (const id of base) selected.add(id);
+    for (const pad of document.querySelectorAll('#grid .pad')) {
+      const pr = pad.getBoundingClientRect();
+      if (pr.right >= l && pr.left <= r && pr.bottom >= t && pr.top <= b) selected.add(pad.dataset.id);
+    }
+    for (const pad of document.querySelectorAll('#grid .pad')) pad.classList.toggle('selected', selected.has(pad.dataset.id));
+    updateSelectBar();
+  };
+  const up = () => {
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', up);
+    removeEventListener('pointercancel', up);
+    if (!box) return;
+    box.remove();
+    document.body.classList.remove('marquee-on');
+    marqueeJustEnded = true;
+    setTimeout(() => { marqueeJustEnded = false; }, 0);
+    if (startedSelecting && !selected.size) setSelecting(false);
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+});
+
 // Un clic en cualquier otra parte del programa termina la selección.
 document.addEventListener('click', (e) => {
-  if (!selecting || !e.isTrusted) return;
+  if (!selecting || !e.isTrusted || marqueeJustEnded) return;
   if (e.target.closest('.pad-art, .list-check, #grid.size-list .pad, #selectBar, #selectBtn, #soundMenu, dialog')) return;
   setSelecting(false);
 });

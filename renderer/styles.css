@@ -428,3 +428,11 @@ body.selecting .grid.size-list .list-head { padding-left: 64px; }
 .ctx-menu .ctx-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .ctx-menu .ctx-arrow { color: var(--muted); font-size: 16px; line-height: 1; }
 .ctx-menu .menu-sep { height: 1px; background: var(--line); margin: 5px 4px; }
+
+/* ---------- Rectángulo de selección ---------- */
+.marquee { position: fixed; z-index: 80; pointer-events: none; border: 1px solid rgba(120,170,255,.9); background: rgba(120,170,255,.18); }
+body.marquee-on, body.marquee-on * { user-select: none !important; cursor: default !important; }
+
+/* ---------- Reordenar soundboards arrastrando ---------- */
+.board-item.board-dragging { position: relative; z-index: 5; background: #1a1a1a; border-color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.7); cursor: grabbing; }
+body.reordering-boards, body.reordering-boards * { user-select: none !important; cursor: grabbing !important; }
