@@ -537,7 +537,13 @@ function trimSection(s, section, spBtn) {
   hFin.className = 'sp-handle fin';
   hIni.title = 'Inicio: arrástrala';
   hFin.title = 'Final: arrástrala';
-  wrap.append(canvas, hIni, hFin);
+  // Línea naranja que marca por dónde va el audio mientras suena (o dónde quedó en pausa).
+  const cabezal = document.createElement('div');
+  cabezal.className = 'sp-playhead';
+  wrap.append(canvas, cabezal, hIni, hFin);
+  // Regla de tiempo bajo la onda.
+  const regla = document.createElement('div');
+  regla.className = 'sp-ruler';
   const info = document.createElement('div');
   info.className = 'sp-trim-info';
   info.textContent = 'Cargando…';
@@ -548,7 +554,7 @@ function trimSection(s, section, spBtn) {
     save(); dibujar();
   }, 'ghost');
   btns.append(reset);
-  sec.append(wrap, info, btns);
+  sec.append(wrap, regla, info, btns);
 
   let dur = 0, picos = null;
   const ini = () => Math.min(s.trimStart || 0, dur);
@@ -571,6 +577,31 @@ function trimSection(s, section, spBtn) {
     const recortado = ini() > 0 || fin() < dur;
     info.textContent = `${fmtT(ini())} – ${fmtT(fin())}  ·  ${(fin() - ini()).toFixed(1)} s` + (recortado ? '' : ' (completo)');
     reset.disabled = !recortado;
+    if (regla.dataset.dur !== String(dur)) {
+      regla.dataset.dur = String(dur);
+      regla.innerHTML = '';
+      for (let i = 0; i <= 4; i++) {
+        const m = document.createElement('span');
+        m.style.left = i * 25 + '%';
+        m.textContent = fmtT((dur * i) / 4);
+        regla.append(m);
+      }
+    }
+  }
+
+  // Sigue la reproducción: la posición del motor cuenta desde el inicio del recorte.
+  function seguir() {
+    if (!sec.isConnected) return;
+    let t = null;
+    const pos = engine.position(s.id);
+    if (pos != null) t = ini() + pos;
+    else if (paused?.id === s.id) t = ini() + paused.offset;
+    if (t != null && dur) {
+      cabezal.style.display = 'block';
+      cabezal.style.left = (Math.min(t, dur) / dur) * 100 + '%';
+      cabezal.classList.toggle('pausa', pos == null);
+    } else cabezal.style.display = 'none';
+    requestAnimationFrame(seguir);
   }
 
   // Arrastrar una barra (o pulsar en la onda: mueve la barra más cercana).
@@ -620,6 +651,7 @@ function trimSection(s, section, spBtn) {
     }
     if (max > 0) for (let i = 0; i < N; i++) picos[i] /= max;
     requestAnimationFrame(dibujar);
+    requestAnimationFrame(seguir);
   }).catch(() => { info.textContent = 'No se pudo leer el audio'; });
   return sec;
 }

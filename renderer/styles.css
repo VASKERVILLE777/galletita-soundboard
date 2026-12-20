@@ -318,6 +318,16 @@ body.selecting .pad .play-ind { display: none; }
 .sp-handle::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: #fff; border-radius: 1px; }
 .sp-handle::after { content: ''; position: absolute; left: 2px; top: 50%; width: 10px; height: 18px; margin-top: -9px; background: #fff; border-radius: 3px; }
 .sp-handle:hover::after { background: #cfd3ff; }
+.sp-playhead { display: none; position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #ff8c1a; box-shadow: 0 0 6px rgba(255, 140, 26, .8); pointer-events: none; z-index: 1; }
+.sp-playhead::before { content: ''; position: absolute; left: -4px; top: -2px; border: 5px solid transparent; border-top-color: #ff8c1a; border-bottom: 0; }
+.sp-playhead.pausa { opacity: .6; }
+.sp-ruler { position: relative; height: 14px; margin-top: -4px; font-size: 10px; color: var(--muted, #9a9aa6); font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); }
+.sp-ruler span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+.sp-ruler span::before { content: ''; position: absolute; left: 50%; top: -3px; width: 1px; height: 4px; background: var(--line); }
+.sp-ruler span:first-child { transform: none; }
+.sp-ruler span:first-child::before { left: 0; }
+.sp-ruler span:last-child { transform: translateX(-100%); }
+.sp-ruler span:last-child::before { left: auto; right: 0; }
 .sp-trim-info { font-size: 12px; color: var(--muted, #9a9aa6); font-variant-numeric: tabular-nums; }
 .sp-vol { display: flex; align-items: center; gap: 10px; }
 .sp-vol input { flex: 1; }
