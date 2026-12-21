@@ -328,19 +328,29 @@ function createWindow() {
 
 // ---------- PhoneBox (tocar sonidos desde el teléfono) ----------
 // Control local: solo escucha en 127.0.0.1. PhoneBox llama, p. ej.:  curl.exe -s http://127.0.0.1:8795/play?id=<id>
-// Se rechazan las peticiones con cabecera Origin, para que ninguna página web pueda tocar sonidos.
+// Ninguna página web puede tocar sonidos: se rechaza todo lo que venga de un navegador (Origin, Referer o
+// Sec-Fetch-*; también un <img src="http://127.0.0.1:8795/..."> los manda) y cualquier Host que no sea este
+// equipo (evita el «DNS rebinding»). Solo GET, y la ventana solo acepta ids de sonidos y acciones que existen.
 const REMOTE_PORT = 8795;
+const LOCAL_HOSTS = new Set([`127.0.0.1:${REMOTE_PORT}`, `localhost:${REMOTE_PORT}`]);
+function fromBrowser(h) {
+  return !!(h.origin || h.referer || h['sec-fetch-site'] || h['sec-fetch-mode'] || h['sec-fetch-dest']);
+}
 function startRemote() {
   const http = require('node:http');
   const srv = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
     const reply = (code, text) => { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(text); };
-    if (req.headers.origin) return reply(403, 'no');
+    if (req.method !== 'GET' || fromBrowser(req.headers) || !LOCAL_HOSTS.has(String(req.headers.host || '').toLowerCase())) return reply(403, 'no');
+    if ((req.url || '').length > 512) return reply(414, 'no');
+    let url;
+    try { url = new URL(req.url, 'http://127.0.0.1'); } catch { return reply(400, 'no'); }
     if (url.pathname === '/ping') return reply(200, 'GALLETITA ' + app.getVersion());
     if (!mainWin || mainWin.isDestroyed()) return reply(503, 'sin ventana');
     // /num?5 → el sonido nº 5 de la página de PhoneBox (0 = Parar). Ver phonebox-sync.js.
     if (url.pathname === '/num') {
-      const n = parseInt(url.search.slice(1), 10);
+      const q = url.search.slice(1);
+      if (!/^\d{1,6}$/.test(q)) return reply(400, 'no');
+      const n = parseInt(q, 10);
       if (n === 0) { mainWin.webContents.send('remote:cmd', { type: 'action', id: 'stop' }); return reply(200, 'ok'); }
       const sid = require('./phonebox-sync').numMap(readLibrary().boards || [])[n - 1];
       if (!sid) return reply(404, 'no existe');

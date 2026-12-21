@@ -3,6 +3,15 @@ node_modules/
 
 # Archivos locales que no son parte de GALLETITA
 Proyecto Final CafeTec/
+Proyecto Final VitalNet/
+Asignacion 4 HuellaVet/
+Asignacion 5 DFD/
+
+# Secretos y copias de seguridad (p. ej. de la configuración de PhoneBox)
+.env
+.env.*
+*.bak
+*.backup
 .claude/
 
 # Página web: perfiles de Chrome, historial y capturas de las comprobaciones
