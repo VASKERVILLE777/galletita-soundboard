@@ -213,6 +213,7 @@ function setupIpc() {
 
   ipcMain.handle('library:load', () => readLibrary());
   ipcMain.handle('library:save', (_e, data) => { writeLibrary(data); if (!SMOKE) schedulePhoneBoxSync(); return true; });
+  ipcMain.on('remote:playing', (e, p) => { if (!SMOKE && e.sender === mainWin?.webContents) reportPlaying(p); });
 
   ipcMain.handle('sounds:pick', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
@@ -346,6 +347,13 @@ function startRemote() {
     try { url = new URL(req.url, 'http://127.0.0.1'); } catch { return reply(400, 'no'); }
     if (url.pathname === '/ping') return reply(200, 'GALLETITA ' + app.getVersion());
     if (!mainWin || mainWin.isDestroyed()) return reply(503, 'sin ventana');
+    // /focus → trae la ventana de GALLETITA al frente (botón «Abrir GALLETITA» de PhoneBox).
+    if (url.pathname === '/focus') {
+      if (mainWin.isMinimized()) mainWin.restore();
+      mainWin.show();
+      mainWin.setAlwaysOnTop(true); mainWin.focus(); mainWin.moveTop(); mainWin.setAlwaysOnTop(false);
+      return reply(200, 'ok');
+    }
     // /num?5 → el sonido nº 5 de la página de PhoneBox (0 = Parar). Ver phonebox-sync.js.
     if (url.pathname === '/num') {
       const q = url.search.slice(1);
@@ -368,6 +376,15 @@ function startRemote() {
   srv.listen(REMOTE_PORT, '127.0.0.1');
 }
 
+// Avisa a PhoneBox de qué suena (para la línea naranja de progreso en el teléfono).
+function reportPlaying(p) {
+  const pb = require('./phonebox-sync');
+  let n = 0;
+  if (p && typeof p.id === 'string') n = pb.numMap(readLibrary().boards || []).indexOf(p.id) + 1;
+  const data = n > 0 ? { n, pos: Number(p.pos) || 0, dur: Number(p.duration) || 0, at: Date.now() } : { n: 0, at: Date.now() };
+  pb.pushPlaying(data).catch(() => {}); // si PhoneBox no está abierto, no pasa nada
+}
+
 // Sincroniza las teclas de PhoneBox con la biblioteca (al abrir y cada vez que cambia).
 // Si PhoneBox no está abierto, lo vuelve a intentar cada minuto.
 let pbTimer = null;
@@ -376,7 +393,7 @@ function schedulePhoneBoxSync(delay = 2000) {
   pbTimer = setTimeout(async () => {
     try {
       const lib = readLibrary();
-      const r = await require('./phonebox-sync').syncPhoneBox(lib.boards || [], REMOTE_PORT, LIB_DIR, lib.settings || {});
+      const r = await require('./phonebox-sync').syncPhoneBox(lib.boards || [], REMOTE_PORT, LIB_DIR, lib.settings || {}, process.env.PORTABLE_EXECUTABLE_FILE || (app.isPackaged ? process.execPath : ''));
       if (r.changed) console.log(`PhoneBox: página GALLETITA con ${r.sounds} sonidos`);
     } catch (e) {
       console.error('PhoneBox no sincronizado:', e.message);
@@ -396,7 +413,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) =>
     ['media', 'speaker-selection', 'audioCapture'].includes(permission));
   createWindow();
-  if (!SMOKE) { startRemote(); schedulePhoneBoxSync(3000); }
+  if (!SMOKE) { startRemote(); schedulePhoneBoxSync(3000); reportPlaying(null); }
 });
 
 app.on('will-quit', () => { globalShortcut.unregisterAll(); chat?.stopAll(); });

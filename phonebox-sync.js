@@ -83,7 +83,7 @@ body{display:flex;height:100vh;margin:0;overflow:hidden;background:#000;color:#f
 .top{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .top h1{margin:0;font-size:17px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top input{width:42%;background:#000;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:9px;padding:8px 10px;font:inherit;font-size:14px}
-.row{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.14);color:#fff;padding:6px 4px;font:inherit;text-align:left}
+.row{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;width:100%;min-height:50px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.14);color:#fff;padding:6px 4px;font:inherit;text-align:left}
 .row:active,.row.hit{background:rgba(255,255,255,.16)}
 .num{width:26px;flex:none;text-align:right;color:rgba(255,255,255,.5);font-size:12px}
 .art{width:36px;height:36px;flex:none;border:1px solid rgba(255,255,255,.3);border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:800;overflow:hidden}
@@ -96,9 +96,12 @@ body{display:flex;height:100vh;margin:0;overflow:hidden;background:#000;color:#f
 .menu{position:absolute;right:8px;top:46px;background:#000;border:1px solid #fff;border-radius:10px;padding:4px;z-index:5;min-width:170px}
 .menu button{display:block;width:100%;background:none;border:0;color:#fff;text-align:left;padding:10px 12px;border-radius:7px;font:inherit;font-size:14px}
 .menu button.on{background:#fff;color:#000;font-weight:700}
+.row .bar{position:absolute;left:0;bottom:0;height:3px;width:0;background:#ff8a00;border-radius:2px;pointer-events:none}
+.openbtn{flex:none;background:#000;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:9px;padding:8px 9px;font:inherit;font-size:12px;white-space:nowrap}
+.openbtn:active{background:#fff;color:#000}
 </style>
 <div class="side"><div class="brand">GALLETITA 💗</div><div class="head">Soundboards</div><div class="scroll" id="boards"></div><button class="stop" id="stop">⏹ Parar</button></div>
-<div class="main"><div class="top"><h1 id="title"></h1><input id="q" type="search" placeholder="Buscar"><button class="sortbtn" id="sortbtn"></button></div><div class="menu" id="menu" hidden></div><div class="scroll" id="list"></div></div>
+<div class="main"><div class="top"><h1 id="title"></h1><button class="openbtn" id="open">↗ Abrir</button><input id="q" type="search" placeholder="Buscar"><button class="sortbtn" id="sortbtn"></button></div><div class="menu" id="menu" hidden></div><div class="scroll" id="list"></div></div>
 <script>
 var B=${json},cur=0,KEY=${JSON.stringify(KEY_ID)},S=${JSON.stringify(sort)};
 var SORTS=[[null,'Orden propio'],[{by:'name',dir:'asc'},'Nombre A→Z'],[{by:'name',dir:'desc'},'Nombre Z→A'],[{by:'date',dir:'desc'},'Más recientes'],[{by:'date',dir:'asc'},'Más antiguos']];
@@ -122,9 +125,16 @@ if(!list.length)g.appendChild(el('div','empty',q?'Nada con ese nombre':'Este sou
 list.forEach(function(s,i){var r=el('button','row'),a=el('div','art'),nm=el('div','name',s.name);
 if(s.img){var im=new Image();im.src=s.img;a.appendChild(im)}else a.textContent=ini(s.name);
 if(s.board)nm.appendChild(el('small','',s.board));
-r.appendChild(el('div','num',i+1));r.appendChild(a);r.appendChild(nm);r.appendChild(el('div','go','▶'));
+r.appendChild(el('div','num',i+1));r.appendChild(a);r.appendChild(nm);r.appendChild(el('div','go','▶'));r.dataset.n=s.n;r.appendChild(el('div','bar'));
 r.onclick=function(){play(s.n,r)};g.appendChild(r)});if(toTop)g.scrollTop=0}
 document.getElementById('q').oninput=function(){sounds(true)};document.getElementById('stop').onclick=function(){play(0)};document.getElementById('sortbtn').onclick=menu;
+document.getElementById('open').onclick=function(){phonebox.run(KEY,-1)};
+// Línea naranja: GALLETITA avisa por PhoneBox (valor «galletita») de qué suena, desde qué segundo y cuánto dura.
+var P=null,lastBar=null;
+phonebox.on('push',function(d){var it=d&&(d.items||d)&&((d.items||d).galletita);if(it)P=it.data||it});
+(function tick(){var bar=null,w=0;
+if(P&&P.n>0&&P.dur>0){var f=((Date.now()-P.at)/1000+P.pos)/P.dur;if(f<1){var r=document.querySelector('.row[data-n="'+P.n+'"]');if(r){bar=r.querySelector('.bar');w=Math.max(0,f)*100}}}
+if(lastBar&&lastBar!==bar)lastBar.style.width='0';if(bar)bar.style.width=w+'%';lastBar=bar;requestAnimationFrame(tick)})();
 boards();sounds();var a=document.querySelector('.board.active');if(a)a.scrollIntoView({block:'nearest'});
 </script>`;
 }
@@ -133,28 +143,30 @@ boards();sounds();var a=document.querySelector('.board.active');if(a)a.scrollInt
 const quoteIfSpaces = (p) => (/\s/.test(p) ? `"${p}"` : p);
 
 // Escribe %USERPROFILE%\.galletita\phonebox-tap.js (JScript para wscript) y devuelve su ruta.
-function tapScript(remotePort) {
+function tapScript(remotePort, exePath) {
   // En la carpeta del usuario (no en AppData): así PhoneBox siempre la encuentra.
   const file = path.join(require('node:os').homedir(), '.galletita', 'phonebox-tap.js');
   const src = `// GALLETITA: lo usa PhoneBox para tocar un sonido sin abrir ninguna ventana (wscript no tiene consola).\r\n`
     + `var a = WScript.Arguments, n = a.length ? a(a.length - 1) : '';\r\n`
     + `try { var x = new ActiveXObject('MSXML2.ServerXMLHTTP'); x.setTimeouts(1000, 1000, 2000, 2000); `
-    + `x.open('GET', 'http://127.0.0.1:${remotePort}/num?' + n, false); x.send(); } catch (e) {}\r\n`;
+    + `x.open('GET', 'http://127.0.0.1:${remotePort}/' + (n == '-1' ? 'focus' : 'num?' + n), false); x.send(); } catch (e) {\r\n`
+    // -1 = «Abrir GALLETITA»: si no está abierta, se abre.
+    + `  if (n == '-1' && ${JSON.stringify(exePath || '')}) new ActiveXObject('WScript.Shell').Run('"' + ${JSON.stringify(exePath || '')} + '"', 1, false);\r\n}\r\n`;
   try {
     if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== src) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, src); }
   } catch {}
   return file;
 }
 
-function build(boards, remotePort, libDir, settings) {
+function build(boards, remotePort, libDir, settings, exePath) {
   const total = numMap(boards).length;
   const key = {
     id: KEY_ID, label: 'GALLETITA', icon: '🍪', color: '#000000',
     // El número llega como último argumento: «-d n» con -G lo pone en la dirección (…/num?n).
     // wscript.exe no abre ninguna ventana (curl.exe abría una de consola vacía en cada toque).
     // El número llega como último argumento y tapScript lo manda a GALLETITA (…/num?n).
-    cmd: 'wscript.exe', args: quoteIfSpaces(tapScript(remotePort)),
-    toggle: false, subPageHold: false, value: { min: 0, max: Math.max(1, total), step: 1 },
+    cmd: 'wscript.exe', args: quoteIfSpaces(tapScript(remotePort, exePath)),
+    toggle: false, subPageHold: false, value: { min: -1, max: Math.max(1, total), step: 1 }, // -1 = abrir GALLETITA, 0 = parar
   };
   const page = {
     id: PAGE_ID, title: 'GALLETITA', icon: '🍪', enabled: true,
@@ -163,14 +175,14 @@ function build(boards, remotePort, libDir, settings) {
   return { key, page };
 }
 
-async function syncPhoneBox(boards, remotePort, libDir, settings) {
+async function syncPhoneBox(boards, remotePort, libDir, settings, exePath) {
   const got = await request('GET', '/api/settings');
   if (got.status !== 200) throw new Error('PhoneBox respondió ' + got.status);
   const cfg = JSON.parse(got.text);
   const version = got.headers['x-config-version'];
   const shortcuts = Array.isArray(cfg.shortcuts) ? cfg.shortcuts : [];
   const pages = Array.isArray(cfg.pages) ? cfg.pages : [];
-  const { key, page } = build(boards, remotePort, libDir, settings);
+  const { key, page } = build(boards, remotePort, libDir, settings, exePath);
   const oldKey = shortcuts.find((s) => s.id === KEY_ID);
   const oldPage = pages.find((p) => p.id === PAGE_ID);
   // Se respeta lo que cambies a mano en PhoneBox (icono, color, si la página se muestra).
@@ -192,4 +204,10 @@ async function syncPhoneBox(boards, remotePort, libDir, settings) {
   return { changed: true, sounds: numMap(boards).length };
 }
 
-module.exports = { syncPhoneBox, build, numMap, pageHtml };
+// Le dice a la página de PhoneBox qué suena: { n, pos, dur, at } o { n: 0 }.
+async function pushPlaying(data) {
+  const res = await request('POST', '/api/push/galletita', { body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } });
+  if (res.status >= 300) throw new Error('PhoneBox respondió ' + res.status);
+}
+
+module.exports = { pushPlaying, syncPhoneBox, build, numMap, pageHtml };

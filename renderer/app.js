@@ -1530,10 +1530,21 @@ $('outputSummary').addEventListener('click', () => document.querySelector('.nav-
 navigator.mediaDevices.addEventListener('devicechange', async () => { await refreshDevices(); applyOutputs(); });
 
 // Barra de progreso de los sonidos que suenan.
+// La línea naranja bajo el volumen sigue al último sonido que empezó; también se le avisa a PhoneBox.
+let nowSig = '';
 function progressLoop() {
+  let cur = null;
   for (const [id, info] of playInfo) {
     const pr = padEl(id)?.querySelector('.progress');
     if (pr) pr.style.width = Math.min(100, ((engine.ctx.currentTime - info.start) / info.duration) * 100) + '%';
+    if (!cur || info.start >= cur.info.start) cur = { id, info };
+  }
+  const bar = $('nowBar');
+  if (bar) bar.style.width = cur ? Math.min(100, ((engine.ctx.currentTime - cur.info.start) / cur.info.duration) * 100) + '%' : '0';
+  const sig = cur ? cur.id + '@' + cur.info.start : '';
+  if (sig !== nowSig) {
+    nowSig = sig;
+    api.reportPlaying?.(cur ? { id: cur.id, pos: Math.max(0, engine.ctx.currentTime - cur.info.start), duration: cur.info.duration } : null);
   }
   requestAnimationFrame(progressLoop);
 }
