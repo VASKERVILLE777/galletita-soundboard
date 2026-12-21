@@ -110,12 +110,27 @@ boards();sounds();var a=document.querySelector('.board.active');if(a)a.scrollInt
 </script>`;
 }
 
+// Escribe %APPDATA%\GALLETITA\phonebox-tap.js (JScript para wscript) y devuelve su ruta.
+function tapScript(remotePort) {
+  const file = path.join(process.env.APPDATA || '', 'GALLETITA', 'phonebox-tap.js');
+  const src = `// GALLETITA: lo usa PhoneBox para tocar un sonido sin abrir ninguna ventana (wscript no tiene consola).\r\n`
+    + `var a = WScript.Arguments, n = a.length ? a(a.length - 1) : '';\r\n`
+    + `try { var x = new ActiveXObject('MSXML2.ServerXMLHTTP'); x.setTimeouts(1000, 1000, 2000, 2000); `
+    + `x.open('GET', 'http://127.0.0.1:${remotePort}/num?' + n, false); x.send(); } catch (e) {}\r\n`;
+  try {
+    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== src) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, src); }
+  } catch {}
+  return file;
+}
+
 function build(boards, remotePort, libDir) {
   const total = numMap(boards).length;
   const key = {
     id: KEY_ID, label: 'GALLETITA', icon: '🍪', color: '#000000',
     // El número llega como último argumento: «-d n» con -G lo pone en la dirección (…/num?n).
-    cmd: 'curl.exe', args: `-s -m 2 -G http://127.0.0.1:${remotePort}/num -d`,
+    // wscript.exe no abre ninguna ventana (curl.exe abría una de consola vacía en cada toque).
+    // El número llega como último argumento y tapScript lo manda a GALLETITA (…/num?n).
+    cmd: 'wscript.exe', args: `//B //Nologo "${tapScript(remotePort)}"`,
     toggle: false, subPageHold: false, value: { min: 0, max: Math.max(1, total), step: 1 },
   };
   const page = {
