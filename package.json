@@ -1,7 +1,7 @@
 {
   "name": "galletita",
   "productName": "GALLETITA",
-  "version": "1.9.9",
+  "version": "1.9.10",
   "description": "Soundboard con imágenes y lector del chat del stream para Windows",
   "main": "main.js",
   "scripts": {
@@ -26,6 +26,7 @@
       "preload.js",
       "chat-sources.js",
       "chat-scraper.js",
+      "phonebox-sync.js",
       "renderer/**",
       "assets/**",
       "package.json"

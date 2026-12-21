@@ -993,6 +993,11 @@ function handleAccel(accel) {
   return true;
 }
 api.onHotkey((accel) => handleAccel(accel));
+// Control desde PhoneBox (u otro programa del PC): tocar un sonido o lanzar una acción.
+api.onRemote((c) => {
+  if (c?.type === 'play') { const f = findSound(c.id); if (f) toggleSound(f.s); }
+  else if (c?.type === 'action') { const a = ACTIONS.find((x) => x.id === c.id); if (a) a.run(); }
+});
 
 // Los atajos globales se pausan mientras capturas una tecla o escribes en GALLETITA
 // (buscador, nombres, Session ID…), para que p. ej. «1» se pueda escribir ahí.

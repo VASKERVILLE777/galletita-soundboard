@@ -212,7 +212,7 @@ function setupIpc() {
   ipcMain.handle('hotkeys:suspend', (_e, on) => { hotkeysSuspended = !!on; return registerHotkeys(); });
 
   ipcMain.handle('library:load', () => readLibrary());
-  ipcMain.handle('library:save', (_e, data) => { writeLibrary(data); return true; });
+  ipcMain.handle('library:save', (_e, data) => { writeLibrary(data); if (!SMOKE) schedulePhoneBoxSync(); return true; });
 
   ipcMain.handle('sounds:pick', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
@@ -326,6 +326,55 @@ function createWindow() {
   }
 }
 
+// ---------- PhoneBox (tocar sonidos desde el teléfono) ----------
+// Control local: solo escucha en 127.0.0.1. PhoneBox llama, p. ej.:  curl.exe -s http://127.0.0.1:8795/play?id=<id>
+// Se rechazan las peticiones con cabecera Origin, para que ninguna página web pueda tocar sonidos.
+const REMOTE_PORT = 8795;
+function startRemote() {
+  const http = require('node:http');
+  const srv = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    const reply = (code, text) => { res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(text); };
+    if (req.headers.origin) return reply(403, 'no');
+    if (url.pathname === '/ping') return reply(200, 'GALLETITA ' + app.getVersion());
+    if (!mainWin || mainWin.isDestroyed()) return reply(503, 'sin ventana');
+    // /num?5 → el sonido nº 5 de la página de PhoneBox (0 = Parar). Ver phonebox-sync.js.
+    if (url.pathname === '/num') {
+      const n = parseInt(url.search.slice(1), 10);
+      if (n === 0) { mainWin.webContents.send('remote:cmd', { type: 'action', id: 'stop' }); return reply(200, 'ok'); }
+      const sid = require('./phonebox-sync').numMap(readLibrary().boards || [])[n - 1];
+      if (!sid) return reply(404, 'no existe');
+      mainWin.webContents.send('remote:cmd', { type: 'play', id: sid });
+      return reply(200, 'ok');
+    }
+    const id = url.searchParams.get('id');
+    if ((url.pathname === '/play' || url.pathname === '/action') && id) {
+      mainWin.webContents.send('remote:cmd', { type: url.pathname.slice(1), id });
+      return reply(200, 'ok');
+    }
+    reply(404, 'no existe');
+  });
+  srv.on('error', (e) => console.error('Control remoto no disponible:', e.message));
+  srv.listen(REMOTE_PORT, '127.0.0.1');
+}
+
+// Sincroniza las teclas de PhoneBox con la biblioteca (al abrir y cada vez que cambia).
+// Si PhoneBox no está abierto, lo vuelve a intentar cada minuto.
+let pbTimer = null;
+function schedulePhoneBoxSync(delay = 2000) {
+  clearTimeout(pbTimer);
+  pbTimer = setTimeout(async () => {
+    try {
+      const lib = readLibrary();
+      const r = await require('./phonebox-sync').syncPhoneBox(lib.boards || [], REMOTE_PORT, LIB_DIR);
+      if (r.changed) console.log(`PhoneBox: página GALLETITA con ${r.sounds} sonidos`);
+    } catch (e) {
+      console.error('PhoneBox no sincronizado:', e.message);
+      schedulePhoneBoxSync(60000);
+    }
+  }, delay);
+}
+
 app.whenReady().then(() => {
   ensureLibrary();
   setupProtocol();
@@ -337,6 +386,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) =>
     ['media', 'speaker-selection', 'audioCapture'].includes(permission));
   createWindow();
+  if (!SMOKE) { startRemote(); schedulePhoneBoxSync(3000); }
 });
 
 app.on('will-quit', () => { globalShortcut.unregisterAll(); chat?.stopAll(); });

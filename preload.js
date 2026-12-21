@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('resonar', {
   pathForFile: (file) => webUtils.getPathForFile(file),
   setHotkeys: (cfg) => ipcRenderer.invoke('hotkeys:set', cfg),
   suspendHotkeys: (on) => ipcRenderer.invoke('hotkeys:suspend', on),
+  onRemote: (cb) => ipcRenderer.on('remote:cmd', (_e, c) => cb(c)),
   onHotkey: (cb) => ipcRenderer.on('hotkey:fired', (_e, accel) => cb(accel)),
   windowsEffects: () => ipcRenderer.invoke('audio:windowsEffects'),
   saveAnalysis: (files) => ipcRenderer.invoke('analysis:save', files),

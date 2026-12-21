@@ -1,0 +1,157 @@
+// GALLETITA ↔ PhoneBox: una página «GALLETITA» en PhoneBox con el aspecto de la app (soundboards a la izquierda y
+// los sonidos en cuadrícula). Se vuelve a generar sola cada vez que cambia la biblioteca, así que los sonidos y
+// soundboards nuevos, borrados, renombrados o movidos aparecen en el teléfono sin hacer nada.
+//
+// Cómo suena: la página es un widget «Custom HTML» de PhoneBox. Al tocar un sonido llama a phonebox.run('gtt', n);
+// PhoneBox ejecuta la tecla «gtt» (curl.exe ... -d n) y GALLETITA recibe /num?n en 127.0.0.1. n = 0 es «Parar»,
+// n = 1, 2, 3… son los sonidos en el orden de la última sincronización (ver numMap).
+// Solo se tocan la tecla y la página con id «gtt…»; todo lo demás de PhoneBox se queda como está.
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const PB_PORT_FILE = path.join(process.env.APPDATA || '', 'PhoneBox', 'running-port');
+const KEY_ID = 'gtt';
+const PAGE_ID = 'gtt-galletita';
+const ours = (x) => typeof x?.id === 'string' && (x.id === KEY_ID || x.id.startsWith('gtt-'));
+
+function pbPort() {
+  try { const p = parseInt(fs.readFileSync(PB_PORT_FILE, 'utf8'), 10); if (p > 0) return p; } catch {}
+  return 8765;
+}
+
+function request(method, p, { body, headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: pbPort(), method, path: p, headers, timeout: 5000 }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: Buffer.concat(chunks).toString('utf8') }));
+    });
+    req.on('timeout', () => req.destroy(new Error('PhoneBox no responde')));
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+// Lista plana de sonidos en el orden de la biblioteca: posición + 1 = número que manda el teléfono.
+function numMap(boards) {
+  return boards.flatMap((b) => (b.sounds || []).map((s) => s.id));
+}
+
+// Miniatura pequeña (data URL) de la imagen de un sonido, si tiene; así el teléfono la ve sin pedir nada al PC.
+function thumb(libDir, file) {
+  if (!file || !libDir) return '';
+  try {
+    const { nativeImage } = require('electron');
+    const img = nativeImage.createFromPath(path.join(libDir, path.basename(file)));
+    if (img.isEmpty()) return '';
+    return 'data:image/jpeg;base64,' + img.resize({ width: 96, height: 96, quality: 'good' }).toJPEG(70).toString('base64');
+  } catch { return ''; }
+}
+
+function pageHtml(boards, libDir) {
+  let n = 0;
+  const data = boards.map((b) => ({
+    name: String(b.name || 'Soundboard'),
+    sounds: (b.sounds || []).map((s) => ({ n: ++n, name: String(s.name || 'Sonido').trim() || 'Sonido', img: thumb(libDir, s.image) })),
+  }));
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  return `<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{display:flex;height:100vh;margin:0;overflow:hidden;background:#000;color:#fff;font-family:"Segoe UI",Roboto,system-ui,sans-serif;font-size:15px;user-select:none;-webkit-tap-highlight-color:transparent}
+.scroll{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;min-height:0;flex:1}
+.scroll::-webkit-scrollbar{width:4px}.scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.5);border-radius:2px}
+.side{width:36%;max-width:260px;flex:none;border-right:1px solid rgba(255,255,255,.22);display:flex;flex-direction:column;padding:8px 6px;min-height:0}
+.brand{font-weight:700;font-size:16px;padding:2px 8px 8px}
+.head{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,255,255,.72);padding:0 8px 6px}
+.board{display:flex;align-items:center;width:100%;min-height:46px;background:none;border:1px solid transparent;color:rgba(255,255,255,.85);text-align:left;padding:8px 10px;margin-bottom:3px;border-radius:9px;font:inherit;font-weight:600}
+.board span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board small{color:rgba(255,255,255,.55);font-weight:400;margin-left:6px;font-size:12px}
+.board.active{background:#fff;color:#000}.board.active small{color:rgba(0,0,0,.6)}
+.stop{margin-top:6px;min-height:44px;background:#000;color:#fff;border:1px solid #fff;border-radius:9px;font:inherit;font-weight:700}
+.main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:8px 8px 0}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.top h1{margin:0;font-size:17px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top input{width:42%;background:#000;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:9px;padding:8px 10px;font:inherit;font-size:14px}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.14);color:#fff;padding:6px 4px;font:inherit;text-align:left}
+.row:active,.row.hit{background:rgba(255,255,255,.16)}
+.num{width:26px;flex:none;text-align:right;color:rgba(255,255,255,.5);font-size:12px}
+.art{width:36px;height:36px;flex:none;border:1px solid rgba(255,255,255,.3);border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:800;overflow:hidden}
+.art img{width:100%;height:100%;object-fit:cover}
+.name{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name small{display:block;font-weight:400;font-size:11px;color:rgba(255,255,255,.55)}
+.go{width:32px;height:32px;flex:none;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font-size:12px}
+.empty{color:rgba(255,255,255,.6);padding:20px}
+</style>
+<div class="side"><div class="brand">GALLETITA 💗</div><div class="head">Soundboards</div><div class="scroll" id="boards"></div><button class="stop" id="stop">⏹ Parar</button></div>
+<div class="main"><div class="top"><h1 id="title"></h1><input id="q" type="search" placeholder="Buscar"></div><div class="scroll" id="list"></div></div>
+<script>
+var B=${json},cur=0,KEY=${JSON.stringify(KEY_ID)};
+try{cur=Math.min(B.length-1,Math.max(0,+localStorage.getItem('gttBoard')||0))}catch(e){}
+function ini(s){var w=s.replace(/[^\\p{L}\\p{N} ]/gu,' ').trim().split(/\\s+/);return ((w[0]||'')[0]||'♪').toUpperCase()+((w[1]||'')[0]||'').toUpperCase()}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function play(n,r){phonebox.run(KEY,n);if(r){r.classList.add('hit');setTimeout(function(){r.classList.remove('hit')},250)}}
+function boards(){var bl=document.getElementById('boards');bl.innerHTML='';
+B.forEach(function(b,i){var x=el('button','board'+(i===cur?' active':''));x.appendChild(el('span','',b.name));x.appendChild(el('small','',b.sounds.length));
+x.onclick=function(){cur=i;try{localStorage.setItem('gttBoard',i)}catch(e){};document.getElementById('q').value='';boards();sounds(true)};bl.appendChild(x)})}
+function sounds(toTop){var q=document.getElementById('q').value.trim().toLowerCase(),g=document.getElementById('list');g.innerHTML='';
+var list=q?B.reduce(function(a,b){return a.concat(b.sounds.map(function(s){return {n:s.n,name:s.name,img:s.img,board:b.name}}))},[]).filter(function(s){return s.name.toLowerCase().indexOf(q)>=0}):(B[cur]?B[cur].sounds:[]);
+document.getElementById('title').textContent=q?'Resultados ('+list.length+')':(B[cur]?B[cur].name:'Sin soundboards');
+if(!list.length)g.appendChild(el('div','empty',q?'Nada con ese nombre':'Este soundboard está vacío'));
+list.forEach(function(s,i){var r=el('button','row'),a=el('div','art'),nm=el('div','name',s.name);
+if(s.img){var im=new Image();im.src=s.img;a.appendChild(im)}else a.textContent=ini(s.name);
+if(s.board)nm.appendChild(el('small','',s.board));
+r.appendChild(el('div','num',i+1));r.appendChild(a);r.appendChild(nm);r.appendChild(el('div','go','▶'));
+r.onclick=function(){play(s.n,r)};g.appendChild(r)});if(toTop)g.scrollTop=0}
+document.getElementById('q').oninput=function(){sounds(true)};document.getElementById('stop').onclick=function(){play(0)};
+boards();sounds();var a=document.querySelector('.board.active');if(a)a.scrollIntoView({block:'nearest'});
+</script>`;
+}
+
+function build(boards, remotePort, libDir) {
+  const total = numMap(boards).length;
+  const key = {
+    id: KEY_ID, label: 'GALLETITA', icon: '🍪', color: '#000000',
+    // El número llega como último argumento: «-d n» con -G lo pone en la dirección (…/num?n).
+    cmd: 'curl.exe', args: `-s -m 2 -G http://127.0.0.1:${remotePort}/num -d`,
+    toggle: false, subPageHold: false, value: { min: 0, max: Math.max(1, total), step: 1 },
+  };
+  const page = {
+    id: PAGE_ID, title: 'GALLETITA', icon: '🍪', enabled: true,
+    widgets: [{ id: 'galletita', type: 'html', x: 0, y: 0, w: 12, h: 6, options: { html: pageHtml(boards, libDir), swipe: false } }],
+  };
+  return { key, page };
+}
+
+async function syncPhoneBox(boards, remotePort, libDir) {
+  const got = await request('GET', '/api/settings');
+  if (got.status !== 200) throw new Error('PhoneBox respondió ' + got.status);
+  const cfg = JSON.parse(got.text);
+  const version = got.headers['x-config-version'];
+  const shortcuts = Array.isArray(cfg.shortcuts) ? cfg.shortcuts : [];
+  const pages = Array.isArray(cfg.pages) ? cfg.pages : [];
+  const { key, page } = build(boards, remotePort, libDir);
+  const oldKey = shortcuts.find((s) => s.id === KEY_ID);
+  const oldPage = pages.find((p) => p.id === PAGE_ID);
+  // Se respeta lo que cambies a mano en PhoneBox (icono, color, si la página se muestra).
+  const newKey = { ...(oldKey || {}), ...key, ...(oldKey ? { icon: oldKey.icon, color: oldKey.color, label: oldKey.label } : {}) };
+  const newPage = { ...(oldPage || {}), ...page, ...(oldPage ? { icon: oldPage.icon, title: oldPage.title, enabled: oldPage.enabled } : {}) };
+
+  const leftovers = shortcuts.some((s) => ours(s) && s.id !== KEY_ID) || pages.some((p) => ours(p) && p.id !== PAGE_ID);
+  if (!leftovers && JSON.stringify(oldKey) === JSON.stringify(newKey) && JSON.stringify(oldPage) === JSON.stringify(newPage)) {
+    return { changed: false, sounds: numMap(boards).length };
+  }
+  // La tecla y la página se quedan en su sitio si ya existían; si no, van al final.
+  const put = (list, item, id) => (list.some((x) => x.id === id) ? list.filter((x) => !ours(x) || x.id === id).map((x) => (x.id === id ? item : x)) : [...list.filter((x) => !ours(x)), item]);
+  cfg.shortcuts = put(shortcuts, newKey, KEY_ID);
+  cfg.pages = put(pages, newPage, PAGE_ID);
+  const headers = { 'Content-Type': 'application/json' };
+  if (version) headers['X-Config-Version'] = version;
+  const res = await request('PUT', '/api/settings', { body: JSON.stringify(cfg), headers });
+  if (res.status < 200 || res.status >= 300) throw new Error('PhoneBox no guardó: ' + res.status + ' ' + res.text.slice(0, 200));
+  return { changed: true, sounds: numMap(boards).length };
+}
+
+module.exports = { syncPhoneBox, build, numMap, pageHtml };
