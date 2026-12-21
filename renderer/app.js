@@ -996,6 +996,12 @@ api.onHotkey((accel) => handleAccel(accel));
 // Control desde PhoneBox (u otro programa del PC): tocar un sonido o lanzar una acción.
 api.onRemote((c) => {
   if (c?.type === 'play') { const f = findSound(c.id); if (f) toggleSound(f.s); }
+  else if (c?.type === 'vol' && Number.isFinite(c.value)) {
+    const v = Math.max(0, Math.min(150, Math.round(c.value)));
+    settings.sfxVolume = v; engine.setSfxVolume(v); save();
+    $('sfxVolume').value = v; $('sfxVolumeOut').textContent = pct(v);
+    api.reportVolume?.(v);
+  }
   else if (c?.type === 'action') { const a = ACTIONS.find((x) => x.id === c.id); if (a) a.run(); }
 });
 
@@ -1569,7 +1575,8 @@ async function main() {
 
   await engine.init();
 
-  bindRange('sfxVolume', 'sfxVolume', pct, (v) => engine.setSfxVolume(v));
+  bindRange('sfxVolume', 'sfxVolume', pct, (v) => { engine.setSfxVolume(v); api.reportVolume?.(v); });
+  api.reportVolume?.(settings.sfxVolume); // PhoneBox muestra el mismo volumen
   bindToggle('exclusive', 'exclusive', (v) => { if (v) { const keep = lastId; for (const id of [...engine.playing.keys()]) if (id !== keep) engine.stop(id); } });
   bindToggle('globalHotkeys', 'globalHotkeys', () => syncHotkeys());
 

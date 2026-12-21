@@ -213,6 +213,7 @@ function setupIpc() {
 
   ipcMain.handle('library:load', () => readLibrary());
   ipcMain.handle('library:save', (_e, data) => { writeLibrary(data); if (!SMOKE) schedulePhoneBoxSync(); return true; });
+  ipcMain.on('remote:volume', (e, v) => { if (!SMOKE && e.sender === mainWin?.webContents && Number.isFinite(v)) require('./phonebox-sync').pushVolume(v).catch(() => {}); });
   ipcMain.on('remote:playing', (e, p) => { if (!SMOKE && e.sender === mainWin?.webContents) reportPlaying(p); });
 
   ipcMain.handle('sounds:pick', async (e) => {
@@ -352,6 +353,13 @@ function startRemote() {
       if (mainWin.isMinimized()) mainWin.restore();
       mainWin.show();
       mainWin.setAlwaysOnTop(true); mainWin.focus(); mainWin.moveTop(); mainWin.setAlwaysOnTop(false);
+      return reply(200, 'ok');
+    }
+    // /vol?80 → volumen general al 80 % (0–150), desde la página de PhoneBox.
+    if (url.pathname === '/vol') {
+      const q = url.search.slice(1);
+      if (!/^\d{1,3}$/.test(q) || +q > 150) return reply(400, 'no');
+      mainWin.webContents.send('remote:cmd', { type: 'vol', value: +q });
       return reply(200, 'ok');
     }
     // /num?5 → el sonido nº 5 de la página de PhoneBox (0 = Parar). Ver phonebox-sync.js.
