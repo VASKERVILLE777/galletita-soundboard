@@ -50,11 +50,19 @@ function thumb(libDir, file) {
   } catch { return ''; }
 }
 
-function pageHtml(boards, libDir) {
+// Fecha de modificación del audio (la misma que usa la vista de lista del escritorio para ordenar).
+function mtime(libDir, file) {
+  try { return Math.round(fs.statSync(path.join(libDir, path.basename(file))).mtimeMs); } catch { return 0; }
+}
+
+function pageHtml(boards, libDir, settings = {}) {
   let n = 0;
+  // El mismo orden que tiene GALLETITA en el escritorio (vista de lista ordenada por nombre o fecha; si no, el orden propio).
+  const ls = settings.listSort;
+  const sort = settings.viewSize === 'list' && ls && ['name', 'date'].includes(ls.by) ? { by: ls.by, dir: ls.dir === 'desc' ? 'desc' : 'asc' } : null;
   const data = boards.map((b) => ({
     name: String(b.name || 'Soundboard'),
-    sounds: (b.sounds || []).map((s) => ({ n: ++n, name: String(s.name || 'Sonido').trim() || 'Sonido', img: thumb(libDir, s.image) })),
+    sounds: (b.sounds || []).map((s) => ({ n: ++n, name: String(s.name || 'Sonido').trim() || 'Sonido', img: thumb(libDir, s.image), t: libDir ? mtime(libDir, s.audio) : 0 })),
   }));
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   return `<style>
@@ -84,11 +92,22 @@ body{display:flex;height:100vh;margin:0;overflow:hidden;background:#000;color:#f
 .name small{display:block;font-weight:400;font-size:11px;color:rgba(255,255,255,.55)}
 .go{width:32px;height:32px;flex:none;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font-size:12px}
 .empty{color:rgba(255,255,255,.6);padding:20px}
+.sortbtn{flex:none;background:#000;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:9px;padding:8px 9px;font:inherit;font-size:12px;white-space:nowrap}
+.menu{position:absolute;right:8px;top:46px;background:#000;border:1px solid #fff;border-radius:10px;padding:4px;z-index:5;min-width:170px}
+.menu button{display:block;width:100%;background:none;border:0;color:#fff;text-align:left;padding:10px 12px;border-radius:7px;font:inherit;font-size:14px}
+.menu button.on{background:#fff;color:#000;font-weight:700}
 </style>
 <div class="side"><div class="brand">GALLETITA 💗</div><div class="head">Soundboards</div><div class="scroll" id="boards"></div><button class="stop" id="stop">⏹ Parar</button></div>
-<div class="main"><div class="top"><h1 id="title"></h1><input id="q" type="search" placeholder="Buscar"></div><div class="scroll" id="list"></div></div>
+<div class="main"><div class="top"><h1 id="title"></h1><input id="q" type="search" placeholder="Buscar"><button class="sortbtn" id="sortbtn"></button></div><div class="menu" id="menu" hidden></div><div class="scroll" id="list"></div></div>
 <script>
-var B=${json},cur=0,KEY=${JSON.stringify(KEY_ID)};
+var B=${json},cur=0,KEY=${JSON.stringify(KEY_ID)},S=${JSON.stringify(sort)};
+var SORTS=[[null,'Orden propio'],[{by:'name',dir:'asc'},'Nombre A→Z'],[{by:'name',dir:'desc'},'Nombre Z→A'],[{by:'date',dir:'desc'},'Más recientes'],[{by:'date',dir:'asc'},'Más antiguos']];
+var coll=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
+function same(a,b){return (!a&&!b)||(a&&b&&a.by===b.by&&a.dir===b.dir)}
+function sortLabel(){for(var i=0;i<SORTS.length;i++)if(same(SORTS[i][0],S))return SORTS[i][1];return 'Ordenar'}
+function sorted(l){if(!S)return l;var g=S.dir==='desc'?-1:1;return l.slice().sort(function(a,b){return g*(S.by==='date'?a.t-b.t:coll.compare(a.name,b.name))})}
+function menu(){var m=document.getElementById('menu');if(!m.hidden){m.hidden=true;return}m.innerHTML='';
+SORTS.forEach(function(o){var x=el('button',same(o[0],S)?'on':'',o[1]);x.onclick=function(){S=o[0];m.hidden=true;sounds(true)};m.appendChild(x)});m.hidden=false}
 try{cur=Math.min(B.length-1,Math.max(0,+localStorage.getItem('gttBoard')||0))}catch(e){}
 function ini(s){var w=s.replace(/[^\\p{L}\\p{N} ]/gu,' ').trim().split(/\\s+/);return ((w[0]||'')[0]||'♪').toUpperCase()+((w[1]||'')[0]||'').toUpperCase()}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -97,7 +116,7 @@ function boards(){var bl=document.getElementById('boards');bl.innerHTML='';
 B.forEach(function(b,i){var x=el('button','board'+(i===cur?' active':''));x.appendChild(el('span','',b.name));x.appendChild(el('small','',b.sounds.length));
 x.onclick=function(){cur=i;try{localStorage.setItem('gttBoard',i)}catch(e){};document.getElementById('q').value='';boards();sounds(true)};bl.appendChild(x)})}
 function sounds(toTop){var q=document.getElementById('q').value.trim().toLowerCase(),g=document.getElementById('list');g.innerHTML='';
-var list=q?B.reduce(function(a,b){return a.concat(b.sounds.map(function(s){return {n:s.n,name:s.name,img:s.img,board:b.name}}))},[]).filter(function(s){return s.name.toLowerCase().indexOf(q)>=0}):(B[cur]?B[cur].sounds:[]);
+var list=q?B.reduce(function(a,b){return a.concat(b.sounds.map(function(s){return {n:s.n,name:s.name,img:s.img,t:s.t,board:b.name}}))},[]).filter(function(s){return s.name.toLowerCase().indexOf(q)>=0}):(B[cur]?B[cur].sounds:[]);list=sorted(list);document.getElementById('sortbtn').textContent='⇅ '+sortLabel();
 document.getElementById('title').textContent=q?'Resultados ('+list.length+')':(B[cur]?B[cur].name:'Sin soundboards');
 if(!list.length)g.appendChild(el('div','empty',q?'Nada con ese nombre':'Este soundboard está vacío'));
 list.forEach(function(s,i){var r=el('button','row'),a=el('div','art'),nm=el('div','name',s.name);
@@ -105,7 +124,7 @@ if(s.img){var im=new Image();im.src=s.img;a.appendChild(im)}else a.textContent=i
 if(s.board)nm.appendChild(el('small','',s.board));
 r.appendChild(el('div','num',i+1));r.appendChild(a);r.appendChild(nm);r.appendChild(el('div','go','▶'));
 r.onclick=function(){play(s.n,r)};g.appendChild(r)});if(toTop)g.scrollTop=0}
-document.getElementById('q').oninput=function(){sounds(true)};document.getElementById('stop').onclick=function(){play(0)};
+document.getElementById('q').oninput=function(){sounds(true)};document.getElementById('stop').onclick=function(){play(0)};document.getElementById('sortbtn').onclick=menu;
 boards();sounds();var a=document.querySelector('.board.active');if(a)a.scrollIntoView({block:'nearest'});
 </script>`;
 }
@@ -127,7 +146,7 @@ function tapScript(remotePort) {
   return file;
 }
 
-function build(boards, remotePort, libDir) {
+function build(boards, remotePort, libDir, settings) {
   const total = numMap(boards).length;
   const key = {
     id: KEY_ID, label: 'GALLETITA', icon: '🍪', color: '#000000',
@@ -139,19 +158,19 @@ function build(boards, remotePort, libDir) {
   };
   const page = {
     id: PAGE_ID, title: 'GALLETITA', icon: '🍪', enabled: true,
-    widgets: [{ id: 'galletita', type: 'html', x: 0, y: 0, w: 12, h: 6, options: { html: pageHtml(boards, libDir), swipe: false } }],
+    widgets: [{ id: 'galletita', type: 'html', x: 0, y: 0, w: 12, h: 6, options: { html: pageHtml(boards, libDir, settings), swipe: false } }],
   };
   return { key, page };
 }
 
-async function syncPhoneBox(boards, remotePort, libDir) {
+async function syncPhoneBox(boards, remotePort, libDir, settings) {
   const got = await request('GET', '/api/settings');
   if (got.status !== 200) throw new Error('PhoneBox respondió ' + got.status);
   const cfg = JSON.parse(got.text);
   const version = got.headers['x-config-version'];
   const shortcuts = Array.isArray(cfg.shortcuts) ? cfg.shortcuts : [];
   const pages = Array.isArray(cfg.pages) ? cfg.pages : [];
-  const { key, page } = build(boards, remotePort, libDir);
+  const { key, page } = build(boards, remotePort, libDir, settings);
   const oldKey = shortcuts.find((s) => s.id === KEY_ID);
   const oldPage = pages.find((p) => p.id === PAGE_ID);
   // Se respeta lo que cambies a mano en PhoneBox (icono, color, si la página se muestra).

@@ -366,7 +366,7 @@ function schedulePhoneBoxSync(delay = 2000) {
   pbTimer = setTimeout(async () => {
     try {
       const lib = readLibrary();
-      const r = await require('./phonebox-sync').syncPhoneBox(lib.boards || [], REMOTE_PORT, LIB_DIR);
+      const r = await require('./phonebox-sync').syncPhoneBox(lib.boards || [], REMOTE_PORT, LIB_DIR, lib.settings || {});
       if (r.changed) console.log(`PhoneBox: página GALLETITA con ${r.sounds} sonidos`);
     } catch (e) {
       console.error('PhoneBox no sincronizado:', e.message);
