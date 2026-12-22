@@ -23,5 +23,9 @@ contextBridge.exposeInMainWorld('resonar', {
   setChat: (cfg) => ipcRenderer.invoke('chat:set', cfg),
   onChatMessage: (cb) => ipcRenderer.on('chat:message', (_e, m) => cb(m)),
   onChatStatus: (cb) => ipcRenderer.on('chat:status', (_e, s) => cb(s)),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  openReleases: () => ipcRenderer.invoke('update:openPage'),
+  onUpdate: (cb) => ipcRenderer.on('update:state', (_e, s) => cb(s)),
   smokeResult: (result) => ipcRenderer.send('smoke:result', result),
 });

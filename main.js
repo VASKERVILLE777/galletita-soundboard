@@ -1,5 +1,5 @@
 // GALLETITA 💗 — proceso principal de Electron
-const { app, BrowserWindow, ipcMain, dialog, protocol, session, globalShortcut, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, session, globalShortcut, shell, net } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -262,6 +262,10 @@ function setupIpc() {
     return true;
   });
 
+  ipcMain.handle('update:check', async () => { try { return await checkUpdate(); } catch (e) { return { error: String(e?.message || e) }; } });
+  ipcMain.handle('update:install', () => installUpdate());
+  ipcMain.handle('update:openPage', () => shell.openExternal(require('./updater').RELEASES_URL));
+
   ipcMain.on('smoke:result', async (e, result) => {
     if (!SMOKE) return;
     try {
@@ -297,6 +301,57 @@ function setupProtocol() {
       return new Response('No encontrado', { status: 404 });
     }
   });
+}
+
+// ---------- Versiones nuevas (campana) ----------
+// Se busca al abrir y cada 3 horas. La ventana pregunta; aquí solo se descarga cuando el usuario dice «Actualizar ahora».
+const UPDATE_EVERY = 3 * 60 * 60 * 1000;
+// Solo sin empaquetar: permite probar el aviso haciéndose pasar por una versión anterior.
+const CURRENT_VERSION = (!app.isPackaged && process.env.GALLETITA_TEST_VERSION) || app.getVersion();
+let update = null;       // { version, name, url, size, sha256 }
+let updating = false;
+
+async function checkUpdate() {
+  if (updating) return { version: update?.version || null };
+  update = await require('./updater').checkLatest(net.fetch, CURRENT_VERSION);
+  toUi('update:state', { type: 'found', version: update?.version || null });
+  return { version: update?.version || null };
+}
+
+async function installUpdate() {
+  if (updating) return { ok: false, error: 'ya se está descargando' };
+  if (!update) return { ok: false, error: 'no hay ninguna versión nueva' };
+  updating = true;
+  try {
+    const up = require('./updater');
+    const current = process.env.PORTABLE_EXECUTABLE_FILE || '';
+    const oldDir = current ? path.dirname(current) : '';
+    let last = -1;
+    const exe = await up.download(net.fetch, update, SMOKE ? [app.getPath('userData')] : [oldDir, app.getPath('downloads')], (p) => {
+      const pct = Math.floor(p * 100);
+      if (pct !== last) { last = pct; toUi('update:state', { type: 'progress', pct }); }
+    });
+    if (SMOKE) return { ok: true, exe };
+    const err = await shell.openPath(exe);
+    if (err) throw new Error(err);
+    if (oldDir) {
+      up.retargetShortcuts(shell, [app.getPath('desktop'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')], oldDir, exe);
+    }
+    // El exe nuevo tarda unos segundos en desempaquetarse; esta ventana se cierra antes para no compartir la biblioteca.
+    setTimeout(() => app.quit(), 300);
+    return { ok: true };
+  } catch (e) {
+    updating = false;
+    return { ok: false, error: String(e?.message || e) };
+  } finally {
+    if (SMOKE) updating = false;
+  }
+}
+
+function startUpdateChecks() {
+  const run = () => checkUpdate().catch((e) => console.error('No se pudo buscar una versión nueva:', e.message));
+  setTimeout(run, 5000);
+  setInterval(run, UPDATE_EVERY);
 }
 
 function createWindow() {
@@ -421,7 +476,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) =>
     ['media', 'speaker-selection', 'audioCapture'].includes(permission));
   createWindow();
-  if (!SMOKE) { startRemote(); schedulePhoneBoxSync(3000); reportPlaying(null); }
+  if (!SMOKE) { startRemote(); schedulePhoneBoxSync(3000); reportPlaying(null); startUpdateChecks(); }
 });
 
 app.on('will-quit', () => { globalShortcut.unregisterAll(); chat?.stopAll(); });

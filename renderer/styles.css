@@ -438,3 +438,16 @@ body.marquee-on, body.marquee-on * { user-select: none !important; cursor: defau
 /* ---------- Reordenar soundboards arrastrando ---------- */
 .board-item.board-dragging { position: relative; z-index: 5; background: #1a1a1a; border-color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.7); cursor: grabbing; }
 body.reordering-boards, body.reordering-boards * { user-select: none !important; cursor: grabbing !important; }
+
+/* ---------- Campana de notificaciones ---------- */
+.bell { position: relative; margin-left: auto; flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--muted); }
+.bell:hover, .bell[aria-expanded="true"] { color: #fff; border-color: var(--line); }
+.bell-dot { position: absolute; top: 4px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #ff8a00; border: 2px solid #000; box-sizing: content-box; }
+.bell-dot[hidden] { display: none; }
+.bell-panel { position: fixed; z-index: 40; width: 310px; background: #111; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.8); }
+.bell-panel h3 { margin-bottom: 6px; }
+.bell-panel p { margin: 0; line-height: 1.45; }
+.bell-panel [hidden] { display: none; }
+.bell-panel .link-btn { margin-top: 12px; }
+.upd-track { height: 4px; margin-top: 14px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
+#updBar { height: 100%; width: 0; background: #ff8a00; }

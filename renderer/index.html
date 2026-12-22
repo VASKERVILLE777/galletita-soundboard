@@ -12,6 +12,10 @@
     <div class="brand">
       <img class="logo-img" src="../assets/icon.png" width="34" height="34" alt="">
       <span>GALLETITA</span>
+      <button id="bellBtn" class="bell" title="Notificaciones" aria-label="Notificaciones" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
+        <i id="bellDot" class="bell-dot" hidden></i>
+      </button>
     </div>
     <div class="version" id="appVersion">Versión 1.9.4</div>
     <nav>
@@ -245,6 +249,21 @@
     <div class="palette-title">Color del nombre</div>
     <div id="paletteGrid" class="palette-grid"></div>
     <button id="paletteReset" class="btn ghost small">Restablecer (blanco)</button>
+  </div>
+
+  <!-- Notificaciones de la campana -->
+  <div id="bellPanel" class="bell-panel" role="dialog" aria-label="Notificaciones" hidden>
+    <h3 id="updTitle">No hay notificaciones</h3>
+    <p id="updText" class="hint">Tienes la última versión.</p>
+    <div id="updTrack" class="upd-track" hidden><div id="updBar"></div></div>
+    <div id="updAsk" class="dlg-actions" hidden>
+      <button id="updLater" class="btn ghost small">Más tarde</button>
+      <button id="updNow" class="btn primary small">Actualizar ahora</button>
+    </div>
+    <div id="updIdle" class="dlg-actions">
+      <button id="updCheck" class="btn ghost small">Buscar actualizaciones</button>
+    </div>
+    <button id="updPage" class="link-btn" hidden>Descargarla desde GitHub</button>
   </div>
 
   <div id="toast" class="toast" hidden></div>

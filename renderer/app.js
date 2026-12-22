@@ -1,6 +1,7 @@
 // GALLETITA 💗 — interfaz
 import { AudioEngine } from './audio-engine.js';
 import { setupChat } from './chat.js';
+import { setupUpdates } from './updates.js';
 
 const api = window.resonar;
 const $ = (id) => document.getElementById(id);
@@ -26,6 +27,7 @@ const DEFAULTS = {
   ttsMaxLen: 200,
   ttsMaxQueue: 5,
   viewSize: 'medium',    // tamaño de los sonidos: large | medium | small | list
+  updateLater: '',       // versión para la que se eligió «Más tarde» (no se vuelve a preguntar sola)
   listSort: null,        // orden en la vista de lista: { by: 'name' | 'date', dir: 'asc' | 'desc' } (null = orden propio)
 };
 
@@ -1585,6 +1587,7 @@ async function main() {
   renderGrid();
   await syncHotkeys();
   chatCtl = setupChat({ settings, save, toast, $, api });
+  const updates = setupUpdates({ settings, save, $, api, flush: () => { clearTimeout(saveTimer); return api.saveLibrary({ boards, activeBoardId, settings }); } });
   save();
 
   const devs = await refreshDevices();
@@ -1636,11 +1639,12 @@ async function main() {
     const smokeSelect = { count: $('selCount').textContent, marked: document.querySelectorAll('.pad.selected').length };
     if (new URLSearchParams(location.search).get('view') !== 'select') setSelecting(false);
     else { selectBoard(b2.id); setSelecting(true); $('selAll').click(); }
+    const smokeUpdate = await updates.smokeTest();
     const smokeView = new URLSearchParams(location.search).get('view');
     if (smokeView) document.querySelector(`.nav-item[data-view="${smokeView}"]`)?.click();
     await new Promise((r) => setTimeout(r, 300));
     api.smokeResult({
-      ok: true, smokeSelect, smokeChat, savedBoards, exclusiveOk, pausedOk, resumedOk, smokeHotkeys,
+      ok: true, smokeUpdate, smokeSelect, smokeChat, savedBoards, exclusiveOk, pausedOk, resumedOk, smokeHotkeys,
       soundImported: added.length === 1, soundPlaying: playing, sfxLevelDb: Math.round(sfxDb),
       ctxState: engine.ctx.state, activeOutputs: engine.activeOutputs().map((id) => outputDevs.find((o) => o.deviceId === id)?.label), sideStates: engine.sides.map((s) => s.ctx.state),
       outputs: devs.outputs.map((d) => d.label), actions: ACTIONS.map((a) => a.id), sounds: sounds.length,
