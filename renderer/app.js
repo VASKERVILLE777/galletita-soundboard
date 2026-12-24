@@ -941,7 +941,7 @@ async function playSound(s, offset = 0) {
   try {
     const ok = await engine.play(s.id, mediaUrl(s.audio), s.volume ?? 1, () => {
       if (!engine.isPlaying(s.id)) { playInfo.delete(s.id); markPlaying(s.id, false); }
-    }, { exclusive: settings.exclusive, offset, trimStart: s.trimStart || 0, trimEnd: s.trimEnd ?? null });
+    }, { exclusive: settings.exclusive, offset, trimStart: s.trimStart || 0, trimEnd: s.trimEnd ?? null, level: !!s.rec });
     if (!ok) return;
     const info = engine.info(s.id);
     playInfo.set(s.id, { start: info.startedAt, duration: info.duration });
@@ -1641,6 +1641,12 @@ async function main() {
     delete settings.hotkeys.mute;
     settings.noMicV1 = true;
   }
+  if (!settings.recLevelV1) {
+    // Grabaciones hechas antes de la 2.0.6: también se nivelan.
+    for (const s of boards.find((b) => b.id === settings.recordingsBoardId)?.sounds || []) if (s.audio.endsWith('.webm')) s.rec = true;
+    settings.recLevelV1 = true;
+    save();
+  }
   renderTabs();
 
   await engine.init();
@@ -1723,6 +1729,13 @@ async function main() {
       Object.assign(smokeRecord, { seconds: ch.length / 48000, peak: pk, crossings: cross, soundFrom: first / 48000, soundTo: last / 48000, board: rb.name, dialog: $('recDlg').open });
       $('recDlg').close('edit'); await new Promise((r) => setTimeout(r, 100));
       smokeRecord.editing = panelId === recSound.id && activeBoardId === rb.id;
+      smokeRecord.volume = document.querySelector('#spBody .sp-vol output').textContent;
+      await playSound(recSound); await new Promise((r) => setTimeout(r, 400));
+      const pl = engine.info(recSound.id);
+      smokeRecord.level = { peak: pk, lvl: pl?.lvl, leveled: pk * pl?.lvl, gain: pl?.gain.gain.value };
+      engine.setSoundVolume(recSound.id, 1); await new Promise((r) => setTimeout(r, 200));
+      smokeRecord.level.gainAt100 = pl?.gain.gain.value;
+      engine.stopAll();
       // Nombre y «Guardar» en el panel; un nombre vacío no borra el que había.
       const type = (v) => { $('spName').value = v; $('spName').dispatchEvent(new Event('input')); };
       smokeRecord.nameFocused = document.activeElement === $('spName');

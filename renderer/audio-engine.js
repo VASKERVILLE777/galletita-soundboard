@@ -25,6 +25,7 @@ export class AudioEngine {
     this.bridgeReady = false;
     this.buffers = new Map();   // url → AudioBuffer
     this.playing = new Map();   // id → { src, gain }
+    this._levels = new WeakMap(); // AudioBuffer → última ganancia de levelGain
     this._meterBuf = new Float32Array(this.sfxAnalyser.fftSize);
   }
 
@@ -151,12 +152,30 @@ export class AudioEngine {
     return buf;
   }
 
+  // Ganancia que lleva el tramo [ini, fin] de una grabación a -1 dBFS de pico: el audio del equipo suele
+  // llegar mucho más bajo que un MP3. Nunca baja el volumen y sube 26 dB como máximo.
+  levelGain(buffer, ini, fin) {
+    const key = ini + '|' + fin;
+    const memo = this._levels.get(buffer);
+    if (memo?.key === key) return memo.gain;
+    let peak = 0;
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const d = buffer.getChannelData(c);
+      const to = Math.min(d.length, Math.ceil(fin * buffer.sampleRate));
+      for (let i = Math.floor(ini * buffer.sampleRate); i < to; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+    }
+    const gain = peak > 0 ? Math.min(20, Math.max(1, 0.891 / peak)) : 1;
+    this._levels.set(buffer, { key, gain });
+    return gain;
+  }
+
   isPlaying(id) { return this.playing.has(id); }
 
   // exclusive: detiene todos los demás sonidos (la última petición gana).
   // offset: segundos desde los que empezar, contados desde el inicio del recorte (para reanudar tras una pausa).
   // trimStart / trimEnd: recorte en segundos; el archivo no se modifica. trimEnd null = hasta el final.
-  async play(id, url, volume = 1, onEnd, { exclusive = false, offset = 0, trimStart = 0, trimEnd = null } = {}) {
+  // level: nivela el volumen del tramo que suena (grabaciones).
+  async play(id, url, volume = 1, onEnd, { exclusive = false, offset = 0, trimStart = 0, trimEnd = null, level = false } = {}) {
     const token = (this._playToken = (this._playToken || 0) + 1);
     await this.resume();
     const buffer = await this.loadBuffer(url);
@@ -168,7 +187,8 @@ export class AudioEngine {
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     const gain = this.ctx.createGain();
-    gain.gain.value = volume;
+    const lvl = level ? this.levelGain(buffer, ini, fin) : 1;
+    gain.gain.value = volume * lvl;
     // Envolvente de 5 ms en los cortes para que no suene un «clic» al empezar o terminar a mitad de onda.
     const env = this.ctx.createGain();
     src.connect(env).connect(gain).connect(this.sfxBus);
@@ -188,7 +208,7 @@ export class AudioEngine {
       env.gain.setValueAtTime(1, Math.max(now + FADE, finAt - FADE));
       env.gain.linearRampToValueAtTime(0, finAt);
     }
-    this.playing.set(id, { src, gain, startedAt: now - off, duration: dur });
+    this.playing.set(id, { src, gain, lvl, startedAt: now - off, duration: dur });
     src.start(0, ini + off, dur - off);
     return true;
   }
@@ -202,7 +222,7 @@ export class AudioEngine {
 
   setSoundVolume(id, volume) {
     const p = this.playing.get(id);
-    if (p) this._ramp(p.gain.gain, volume);
+    if (p) this._ramp(p.gain.gain, volume * p.lvl);
   }
 
   stop(id) {

@@ -233,7 +233,8 @@ function setupIpc() {
     if (e.sender !== mainWin?.webContents || !(data instanceof ArrayBuffer) || !data.byteLength) return null;
     const audio = crypto.randomUUID() + '.webm';
     fs.writeFileSync(path.join(LIB_DIR, audio), Buffer.from(data));
-    return { id: crypto.randomUUID(), name: String(name || 'Grabación').slice(0, 60), audio, image: null, volume: 1 };
+    // Las grabaciones empiezan al 150 % de volumen (se cambia en el panel de cada una).
+    return { id: crypto.randomUUID(), name: String(name || 'Grabación').slice(0, 60), audio, image: null, volume: 1.5, rec: true };
   });
 
   ipcMain.handle('image:pick', async (e) => {
