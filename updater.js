@@ -60,7 +60,7 @@ function writableDir(dirs) {
   throw new Error('no hay una carpeta donde guardar la versión nueva');
 }
 
-// Descarga el exe junto al actual y lo comprueba antes de darle su nombre final.
+// Descarga el exe y lo comprueba antes de darle su nombre final.
 async function download(fetchFn, up, dirs, onProgress = () => {}) {
   if (!EXE_RE.test(up.name)) throw new Error('nombre de archivo no válido');
   const dir = writableDir(dirs);
@@ -97,8 +97,10 @@ async function download(fetchFn, up, dirs, onProgress = () => {}) {
   }
 }
 
-// Los accesos directos que abrían un GALLETITA-x.y.z.exe de esta misma carpeta pasan a abrir el nuevo.
-function retargetShortcuts(shell, folders, oldDir, newExe) {
+// Los accesos directos (y anclados) que abrían un exe de GALLETITA con número, o la copia temporal que se
+// desempaqueta al abrirlo, pasan a abrir el exe fijo.
+const TEMP_COPY_RE = /\\Temp\\[^\\]+\\GALLETITA\.exe$/i;
+function retargetShortcuts(shell, folders, home, appId) {
   const changed = [];
   for (const folder of folders) {
     let names = [];
@@ -107,8 +109,9 @@ function retargetShortcuts(shell, folders, oldDir, newExe) {
       const lnk = path.join(folder, n);
       try {
         const target = shell.readShortcutLink(lnk).target;
-        if (!EXE_RE.test(path.basename(target)) || path.dirname(target).toLowerCase() !== oldDir.toLowerCase()) continue;
-        if (shell.writeShortcutLink(lnk, 'update', { target: newExe, cwd: path.dirname(newExe), icon: newExe, iconIndex: 0 })) changed.push(lnk);
+        if (target.toLowerCase() === home.toLowerCase()) continue;
+        if (!EXE_RE.test(path.basename(target)) && !TEMP_COPY_RE.test(target)) continue;
+        if (shell.writeShortcutLink(lnk, 'update', { target: home, cwd: path.dirname(home), icon: home, iconIndex: 0, appUserModelId: appId })) changed.push(lnk);
       } catch { /* acceso directo ilegible: se deja como está */ }
     }
   }

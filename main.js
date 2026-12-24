@@ -311,6 +311,35 @@ const CURRENT_VERSION = (!app.isPackaged && process.env.GALLETITA_TEST_VERSION) 
 let update = null;       // { version, name, url, size, sha256 }
 let updating = false;
 
+// Un solo exe (ver instalar.js): homeExe es el archivo que abren los accesos directos, la barra de tareas y PhoneBox.
+const APP_ID = 'com.galletita.soundboard';
+const RUNNING_EXE = process.env.PORTABLE_EXECUTABLE_FILE || '';
+let homeExe = RUNNING_EXE;
+
+// Lo que Windows guarda al anclar la ventana. Sin esto se anclaría la copia temporal, que se borra al cerrar.
+function applyAppDetails() {
+  if (!homeExe || !mainWin || mainWin.isDestroyed()) return;
+  mainWin.setAppDetails({ appId: APP_ID, appIconPath: homeExe, appIconIndex: 0, relaunchCommand: `"${homeExe}"`, relaunchDisplayName: 'GALLETITA' });
+}
+
+async function settleExe() {
+  if (!RUNNING_EXE) return;
+  const arg = process.argv.find((a) => a.startsWith('--instalar-en='));
+  try {
+    homeExe = await require('./instalar').settle({
+      running: RUNNING_EXE, version: app.getVersion(), target: arg ? arg.slice('--instalar-en='.length) : '', dataDir: app.getPath('userData'),
+    });
+  } catch (e) { console.error('No se pudo dejar GALLETITA en un solo exe:', e.message); return; }
+  applyAppDetails();
+  schedulePhoneBoxSync(500);
+  const roaming = app.getPath('appData');
+  require('./updater').retargetShortcuts(shell, [
+    app.getPath('desktop'),
+    path.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    path.join(roaming, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar'),
+  ], homeExe, APP_ID);
+}
+
 async function checkUpdate() {
   if (updating) return { version: update?.version || null };
   update = await require('./updater').checkLatest(net.fetch, CURRENT_VERSION);
@@ -324,19 +353,20 @@ async function installUpdate() {
   updating = true;
   try {
     const up = require('./updater');
-    const current = process.env.PORTABLE_EXECUTABLE_FILE || '';
-    const oldDir = current ? path.dirname(current) : '';
+    // Se descarga aparte; al abrirse, la versión nueva reemplaza este mismo exe.
+    const staging = require('./instalar').stagingDir(app.getPath('userData'));
+    fs.mkdirSync(staging, { recursive: true });
     let last = -1;
-    const exe = await up.download(net.fetch, update, SMOKE ? [app.getPath('userData')] : [oldDir, app.getPath('downloads')], (p) => {
+    const exe = await up.download(net.fetch, update, [staging], (p) => {
       const pct = Math.floor(p * 100);
       if (pct !== last) { last = pct; toUi('update:state', { type: 'progress', pct }); }
     });
     if (SMOKE) return { ok: true, exe };
-    const err = await shell.openPath(exe);
-    if (err) throw new Error(err);
-    if (oldDir) {
-      up.retargetShortcuts(shell, [app.getPath('desktop'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')], oldDir, exe);
-    }
+    await new Promise((resolve, reject) => {
+      const child = require('node:child_process').spawn(exe, homeExe ? [`--instalar-en=${homeExe}`] : [], { detached: true, stdio: 'ignore' });
+      child.once('error', reject);
+      child.once('spawn', () => { child.unref(); resolve(); });
+    });
     // El exe nuevo tarda unos segundos en desempaquetarse; esta ventana se cierra antes para no compartir la biblioteca.
     setTimeout(() => app.quit(), 300);
     return { ok: true };
@@ -456,7 +486,7 @@ function schedulePhoneBoxSync(delay = 2000) {
   pbTimer = setTimeout(async () => {
     try {
       const lib = readLibrary();
-      const r = await require('./phonebox-sync').syncPhoneBox(lib.boards || [], REMOTE_PORT, LIB_DIR, lib.settings || {}, process.env.PORTABLE_EXECUTABLE_FILE || (app.isPackaged ? process.execPath : ''));
+      const r = await require('./phonebox-sync').syncPhoneBox(lib.boards || [], REMOTE_PORT, LIB_DIR, lib.settings || {}, homeExe || (app.isPackaged ? process.execPath : ''));
       if (r.changed) console.log(`PhoneBox: página GALLETITA con ${r.sounds} sonidos`);
     } catch (e) {
       console.error('PhoneBox no sincronizado:', e.message);
@@ -476,7 +506,8 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission) =>
     ['media', 'speaker-selection', 'audioCapture'].includes(permission));
   createWindow();
-  if (!SMOKE) { startRemote(); schedulePhoneBoxSync(3000); reportPlaying(null); startUpdateChecks(); }
+  applyAppDetails();
+  if (!SMOKE) { settleExe(); startRemote(); schedulePhoneBoxSync(3000); reportPlaying(null); startUpdateChecks(); }
 });
 
 app.on('will-quit', () => { globalShortcut.unregisterAll(); chat?.stopAll(); });
