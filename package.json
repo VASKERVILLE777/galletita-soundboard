@@ -1,7 +1,7 @@
 {
   "name": "galletita",
   "productName": "GALLETITA",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "Soundboard con imágenes y lector del chat del stream para Windows",
   "main": "main.js",
   "scripts": {

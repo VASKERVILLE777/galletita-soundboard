@@ -149,6 +149,7 @@ function askEditRecording(s) {
     if (dlg.returnValue !== 'edit' || !b.sounds.includes(s)) return;
     selectBoard(b.id);
     openPanel(s.id);
+    $('spName')?.select(); // lista para escribirle el nombre
   };
   if (!dlg.open) dlg.showModal();
 }
@@ -644,6 +645,16 @@ function closePanel() {
   $('soundPanel').hidden = true;
 }
 $('spClose').addEventListener('click', closePanel);
+// Los cambios ya se guardan solos; el botón los escribe al momento, cierra el panel y lo confirma.
+$('spSave').addEventListener('click', async () => {
+  const s = sounds.find((x) => x.id === panelId);
+  closePanel();
+  if (!s) return;
+  clearTimeout(saveTimer);
+  await api.saveLibrary({ boards, activeBoardId, settings });
+  renderGrid();
+  toast(`«${s.name}» guardado en la soundboard «${activeBoard().name}».`);
+});
 
 function renderPanel() {
   const panel = $('soundPanel');
@@ -663,9 +674,26 @@ function renderPanel() {
     art.querySelector('img').src = DEFAULT_ICON;
   }
 
-  const name = document.createElement('div');
-  name.className = 'sp-name';
-  name.textContent = s.name;
+  // Nombre: se escribe aquí mismo. Si queda vacío, se conserva el anterior.
+  const name = document.createElement('input');
+  name.id = 'spName';
+  name.className = 'text-in sp-name';
+  name.maxLength = 60;
+  name.title = 'Nombre del sonido';
+  name.value = s.name;
+  name.addEventListener('input', () => {
+    const v = name.value.trim();
+    if (!v) return;
+    s.name = v;
+    const label = padEl(s.id)?.querySelector('.pad-name');
+    if (label) label.textContent = v;
+    save();
+  });
+  name.addEventListener('blur', () => { if (!name.value.trim()) name.value = s.name; });
+  name.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('spSave').click(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePanel(); }
+  });
 
   const play = document.createElement('button');
   play.id = 'spPlay';
@@ -1695,6 +1723,15 @@ async function main() {
       Object.assign(smokeRecord, { seconds: ch.length / 48000, peak: pk, crossings: cross, soundFrom: first / 48000, soundTo: last / 48000, board: rb.name, dialog: $('recDlg').open });
       $('recDlg').close('edit'); await new Promise((r) => setTimeout(r, 100));
       smokeRecord.editing = panelId === recSound.id && activeBoardId === rb.id;
+      // Nombre y «Guardar» en el panel; un nombre vacío no borra el que había.
+      const type = (v) => { $('spName').value = v; $('spName').dispatchEvent(new Event('input')); };
+      smokeRecord.nameFocused = document.activeElement === $('spName');
+      type('tert'); type('  ');
+      const box = $('spSave').getBoundingClientRect();
+      smokeRecord.saveVisible = box.height > 0 && box.bottom <= innerHeight && box.right <= innerWidth;
+      $('spSave').click(); await new Promise((r) => setTimeout(r, 200));
+      smokeRecord.saved = { closed: $('soundPanel').hidden, toast: $('toast').textContent, pad: padEl(recSound.id)?.querySelector('.pad-name')?.textContent,
+        disk: (await api.loadLibrary()).boards.find((x) => x.id === rb.id).sounds.find((x) => x.id === recSound.id)?.name };
       // Renombrada, sigue siendo la misma; eliminada, se crea otra.
       rb.name = 'Mis audios';
       await storeRecording({ ...recSound, id: crypto.randomUUID() });
