@@ -2,6 +2,7 @@
 import { AudioEngine } from './audio-engine.js';
 import { setupChat } from './chat.js';
 import { setupUpdates } from './updates.js';
+import { setupRecording } from './recording.js';
 
 const api = window.resonar;
 const $ = (id) => document.getElementById(id);
@@ -13,6 +14,7 @@ const DEFAULTS = {
   exclusive: true,      // un solo sonido a la vez
   globalHotkeys: true,  // atajos que funcionan con la app en segundo plano
   hotkeys: {},
+  recordingsBoardId: null, // soundboard de las grabaciones (por id: se puede renombrar sin problema)
   // Chat en vivo (Social Stream Ninja) y lectura en voz alta
   chatOn: false,
   chatSources: null,     // { twitch: { on, channel }, kick, youtube, tiktok }
@@ -37,6 +39,7 @@ let sounds = [];          // sonidos de la soundboard activa (mismo array que ac
 let settings = { ...DEFAULTS };
 const engine = new AudioEngine();
 let chatCtl = null; // control del chat en vivo
+let recording = null; // grabación de lo que suena en el equipo
 const playInfo = new Map(); // id → { start, duration }
 
 // ---------------- Persistencia ----------------
@@ -112,6 +115,42 @@ function deleteBoard(b) {
   if (activeBoardId === b.id) selectBoard(boards[Math.max(0, idx - 1)].id);
   else save();
   syncHotkeys();
+}
+
+// Soundboard donde van las grabaciones. Se recuerda por su id, así que cambiarle el nombre no afecta.
+// Si no existe (primera grabación, o se eliminó), se crea «Grabaciones».
+function recordingsBoard() {
+  let b = boards.find((x) => x.id === settings.recordingsBoardId);
+  if (!b) {
+    b = boards.find((x) => x.name.trim().toLowerCase() === 'grabaciones');
+    if (!b) { b = { id: crypto.randomUUID(), name: 'Grabaciones', sounds: [] }; boards.push(b); }
+    settings.recordingsBoardId = b.id;
+  }
+  return b;
+}
+
+// Guarda la grabación en su soundboard.
+async function storeRecording(s) {
+  const b = recordingsBoard();
+  b.sounds.push(s);
+  renderTabs();
+  if (activeBoardId === b.id) renderGrid();
+  clearTimeout(saveTimer);
+  await api.saveLibrary({ boards, activeBoardId, settings });
+}
+
+// Pregunta si se quiere editar ahora (nombre, recorte, volumen…) o dejarla como está.
+function askEditRecording(s) {
+  const dlg = $('recDlg');
+  const b = recordingsBoard();
+  $('recDlgText').textContent = `«${s.name}» está en la soundboard «${b.name}». ¿Quieres editarla o dejarla así?`;
+  dlg.returnValue = '';
+  dlg.onclose = () => {
+    if (dlg.returnValue !== 'edit' || !b.sounds.includes(s)) return;
+    selectBoard(b.id);
+    openPanel(s.id);
+  };
+  if (!dlg.open) dlg.showModal();
 }
 
 // Paleta de 32 colores para el nombre de cada soundboard.
@@ -927,6 +966,7 @@ const ACTIONS = [
   { id: 'pause', label: 'Pausar / reanudar reproducción', run: pauseResume },
   { id: 'prev', label: 'Reproducir sonido anterior', run: () => stepSound(-1) },
   { id: 'next', label: 'Reproducir sonido siguiente', run: () => stepSound(1) },
+  { id: 'record', label: 'Iniciar / detener la grabación de lo que escuchas', run: () => recording?.toggle() },
   { id: 'chatSkip', label: 'Saltar comentario del chat (lectura en voz alta)', run: () => chatCtl?.skip() },
 ];
 
@@ -1586,6 +1626,7 @@ async function main() {
   applyViewSize();
   renderGrid();
   await syncHotkeys();
+  recording = setupRecording({ $, api, toast, onSaved: storeRecording, onDone: askEditRecording });
   chatCtl = setupChat({ settings, save, toast, $, api });
   const updates = setupUpdates({ settings, save, $, api, flush: () => { clearTimeout(saveTimer); return api.saveLibrary({ boards, activeBoardId, settings }); } });
   save();
@@ -1639,12 +1680,36 @@ async function main() {
     const smokeSelect = { count: $('selCount').textContent, marked: document.querySelectorAll('.pad.selected').length };
     if (new URLSearchParams(location.search).get('view') !== 'select') setSelecting(false);
     else { selectBoard(b2.id); setSelecting(true); $('selAll').click(); }
+    // Grabación: ~2 s de lo que suena en el equipo mientras se reproduce el tono de prueba (con --mute-audio no suena nada).
+    await playSound(sA); await recording.start();
+    const smokeRecord = { started: recording.isRecording() };
+    await new Promise((r) => setTimeout(r, 600)); await playSound(sA); await new Promise((r) => setTimeout(r, 1400));
+    const recSound = await recording.stop();
+    engine.stopAll();
+    if (!recSound) smokeRecord.toast = $('toast').textContent;
+    else {
+      const ch = (await engine.loadBuffer(mediaUrl(recSound.audio))).getChannelData(0);
+      let pk = 0, first = -1, last = -1, cross = 0;
+      for (let i = 1; i < ch.length; i++) { pk = Math.max(pk, Math.abs(ch[i])); if (Math.abs(ch[i]) > 0.005) { if (first < 0) first = i; last = i; } if (ch[i - 1] < 0 && ch[i] >= 0) cross++; }
+      const rb = recordingsBoard();
+      Object.assign(smokeRecord, { seconds: ch.length / 48000, peak: pk, crossings: cross, soundFrom: first / 48000, soundTo: last / 48000, board: rb.name, dialog: $('recDlg').open });
+      $('recDlg').close('edit'); await new Promise((r) => setTimeout(r, 100));
+      smokeRecord.editing = panelId === recSound.id && activeBoardId === rb.id;
+      // Renombrada, sigue siendo la misma; eliminada, se crea otra.
+      rb.name = 'Mis audios';
+      await storeRecording({ ...recSound, id: crypto.randomUUID() });
+      smokeRecord.afterRename = `${rb.name}:${rb.sounds.length}`;
+      const back = await api.loadLibrary();
+      smokeRecord.persisted = back.settings.recordingsBoardId === rb.id;
+      if (new URLSearchParams(location.search).get('view') === 'rec') { await new Promise((r) => setTimeout(r, 300)); return api.smokeResult({ ok: true, smokeRecord }); }
+      closePanel();
+    }
     const smokeUpdate = await updates.smokeTest();
     const smokeView = new URLSearchParams(location.search).get('view');
     if (smokeView) document.querySelector(`.nav-item[data-view="${smokeView}"]`)?.click();
     await new Promise((r) => setTimeout(r, 300));
     api.smokeResult({
-      ok: true, smokeUpdate, smokeSelect, smokeChat, savedBoards, exclusiveOk, pausedOk, resumedOk, smokeHotkeys,
+      ok: true, smokeRecord, smokeUpdate, smokeSelect, smokeChat, savedBoards, exclusiveOk, pausedOk, resumedOk, smokeHotkeys,
       soundImported: added.length === 1, soundPlaying: playing, sfxLevelDb: Math.round(sfxDb),
       ctxState: engine.ctx.state, activeOutputs: engine.activeOutputs().map((id) => outputDevs.find((o) => o.deviceId === id)?.label), sideStates: engine.sides.map((s) => s.ctx.state),
       outputs: devs.outputs.map((d) => d.label), actions: ACTIONS.map((a) => a.id), sounds: sounds.length,

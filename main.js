@@ -228,6 +228,14 @@ function setupIpc() {
 
   ipcMain.handle('sounds:addPaths', (_e, paths) => addSoundFiles(Array.isArray(paths) ? paths : []));
 
+  // Grabación de lo que suena en el equipo (renderer/recording.js): se guarda en la biblioteca como un sonido más.
+  ipcMain.handle('recording:save', (e, name, data) => {
+    if (e.sender !== mainWin?.webContents || !(data instanceof ArrayBuffer) || !data.byteLength) return null;
+    const audio = crypto.randomUUID() + '.webm';
+    fs.writeFileSync(path.join(LIB_DIR, audio), Buffer.from(data));
+    return { id: crypto.randomUUID(), name: String(name || 'Grabación').slice(0, 60), audio, image: null, volume: 1 };
+  });
+
   ipcMain.handle('image:pick', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     const r = await dialog.showOpenDialog(win, {
@@ -501,10 +509,16 @@ app.whenReady().then(() => {
   setupIpc();
   // Concede acceso al micrófono y a la selección de dispositivos de salida.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => {
-    cb(['media', 'speaker-selection', 'audioCapture'].includes(permission));
+    cb(['media', 'speaker-selection', 'audioCapture', 'display-capture'].includes(permission));
   });
   session.defaultSession.setPermissionCheckHandler((_wc, permission) =>
     ['media', 'speaker-selection', 'audioCapture'].includes(permission));
+  // «Grabar audio»: entrega el sonido del equipo. El vídeo es la propia ventana (Chromium obliga a dar uno)
+  // y recording.js lo corta al instante; la pantalla no se captura. Solo se acepta de la ventana principal.
+  session.defaultSession.setDisplayMediaRequestHandler((request, cb) => {
+    if (!mainWin || mainWin.isDestroyed() || request.frame !== mainWin.webContents.mainFrame) return cb({});
+    cb({ video: request.frame, audio: 'loopback' });
+  });
   createWindow();
   applyAppDetails();
   if (!SMOKE) { settleExe(); startRemote(); schedulePhoneBoxSync(3000); reportPlaying(null); startUpdateChecks(); }

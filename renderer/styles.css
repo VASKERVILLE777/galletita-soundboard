@@ -264,6 +264,11 @@ code { font-family: Consolas, monospace; font-size: 12px; border: 1px solid var(
 .select-bar #selCount { font-weight: 600; }
 .btn.danger { border-color: #ff6b6b; color: #ff8a8a; }
 .btn.danger:hover:not(:disabled) { background: #ff6b6b; color: #000; }
+#view-board .view-head { flex-wrap: wrap; }
+#view-board .head-actions { flex: 0 1 auto; flex-wrap: wrap; }
+.rec-btn { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rec-btn.recording { background: var(--danger); border-color: var(--danger); color: #fff; }
+.rec-btn.recording:hover { background: #fff; border-color: #fff; color: #000; }
 .btn:disabled { opacity: .4; cursor: default; }
 .sel-check { display: none; position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #fff; background: rgb(0 0 0 / .6); z-index: 2; }
 body.selecting .sel-check { display: grid; place-items: center; }

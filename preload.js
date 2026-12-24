@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('resonar', {
   saveLibrary: (data) => ipcRenderer.invoke('library:save', data),
   pickSounds: () => ipcRenderer.invoke('sounds:pick'),
   addSoundPaths: (paths) => ipcRenderer.invoke('sounds:addPaths', paths),
+  saveRecording: (name, data) => ipcRenderer.invoke('recording:save', name, data),
   pickImage: () => ipcRenderer.invoke('image:pick'),
   addImagePath: (p) => ipcRenderer.invoke('image:addPath', p),
   statFiles: (names) => ipcRenderer.invoke('library:stat', names),

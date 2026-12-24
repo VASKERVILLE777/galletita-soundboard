@@ -55,6 +55,7 @@
           </div>
           <button id="selectBtn" class="btn ghost">☑ Seleccionar</button>
           <button id="stopAllBtn" class="btn ghost">■ Detener todo</button>
+          <button id="recordBtn" class="btn ghost rec-btn" title="Grabar lo que estás escuchando en el PC">● Grabar audio</button>
           <button id="addSoundBtn" class="btn primary">＋ Agregar sonidos</button>
         </div>
       </header>
@@ -228,6 +229,18 @@
       <div class="dlg-actions">
         <button value="cancel" class="btn ghost">Cancelar</button>
         <button value="ok" class="btn primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Al terminar una grabación -->
+  <dialog id="recDlg">
+    <form method="dialog">
+      <h3>Grabación guardada</h3>
+      <p id="recDlgText" class="hint"></p>
+      <div class="dlg-actions">
+        <button value="keep" class="btn ghost">Dejar así</button>
+        <button value="edit" class="btn primary" autofocus>Editar</button>
       </div>
     </form>
   </dialog>
