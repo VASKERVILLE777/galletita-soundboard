@@ -1,0 +1,46 @@
+[package]
+name = "galletita-rust"
+version = "1.0.5"
+edition = "2021"
+description = "GALLETITA en Rust: soundboard y lector del chat del stream para Windows"
+
+[[bin]]
+name = "GALLETITA-Rust"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+uuid = { version = "1", features = ["v4"] }
+regex = "1"
+sha2 = "0.10"
+base64 = "0.22"
+include_dir = "0.7"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+flacenc = "0.5"
+ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
+tungstenite = { version = "0.30", features = ["native-tls"] }
+
+[target.'cfg(windows)'.dependencies]
+wry = "0.58"
+tao = "0.38"
+global-hotkey = "0.11"
+webview2-com = "0.39"
+wasapi = "0.28"
+rfd = "0.18"
+raw-window-handle = "0.6"
+
+[build-dependencies]
+embed-resource = "3"
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_LibraryLoader", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_Security"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "unwind"

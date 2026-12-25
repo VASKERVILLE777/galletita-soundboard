@@ -1,0 +1,111 @@
+<style>
+@font-face{font-family:Gabarito;font-weight:400 900;src:url(@@LETRA@@) format('woff2')}
+@@COLORES@@
+*{box-sizing:border-box}
+html,body{height:100%}
+body{display:flex;gap:8px;height:100vh;margin:0;padding:8px;overflow:hidden;background:var(--base);color:var(--ink);font-family:Gabarito,"Segoe UI",Roboto,system-ui,sans-serif;font-size:15px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+/* En el teléfono no hay desenfoque detrás de los paneles (gasta batería): los claros van un poco más opacos. */
+body[data-tema=frosted]{--pan:rgba(238,248,248,.84)}body[data-tema=dark]{--pan:rgba(9,17,19,.78)}body[data-tema=neumorfico]{--pan:rgba(200,209,246,.84)}
+#fondo{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1}
+button,input{font:inherit;color:inherit}
+.scroll{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;min-height:0;flex:1}
+.scroll::-webkit-scrollbar{width:4px}.scroll::-webkit-scrollbar-thumb{background:var(--tr);border-radius:2px}
+.glass{background:var(--pan);border-radius:20px;border:1px solid transparent;box-shadow:var(--gl,none)}
+body[data-tema=frosted] .glass,body[data-tema=dark] .glass{border-color:var(--ln)}
+body[data-tema=clear] .glass{border-color:var(--ln);border-radius:12px}
+body[data-tema=neumorfico] .glass{box-shadow:var(--up)}
+.side{width:36%;max-width:260px;flex:none;display:flex;flex-direction:column;padding:10px 8px;min-height:0}
+.brand{display:flex;align-items:center;gap:7px;font-weight:800;font-size:16px;padding:0 4px 8px}
+.brand img{width:30px;height:30px;flex:none}
+.vol{display:flex;align-items:center;gap:8px;padding:0 6px 8px;font-size:12px;color:var(--mut)}
+.vol input{-webkit-appearance:none;appearance:none;flex:1;min-width:40px;height:26px;margin:0;background:none;touch-action:none}
+.vol input::-webkit-slider-runnable-track{height:6px;border-radius:9px;background:linear-gradient(90deg,var(--sl) var(--p,66%),var(--tr) var(--p,66%))}
+.vol input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border:0;border-radius:50%;background:var(--th);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.vol span{width:36px;text-align:right}
+.head{font-size:12px;font-weight:600;color:var(--mut);padding:0 8px 5px}
+.board{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;background:none;border:1px solid transparent;text-align:left;padding:7px 10px;margin-bottom:2px;border-radius:14px;font-weight:600}
+.board i{flex:none;width:10px;height:10px;border-radius:50%}
+.board span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board small{font-weight:400;font-size:12px;opacity:.8}
+.board.active{background:var(--ac);color:var(--aci);font-weight:700;text-shadow:none}
+.board.active span{color:inherit!important}
+body[data-tema=dark] .board.active{background:rgba(120,235,210,.16);color:#eafffa;border-color:rgba(140,240,218,.42)}
+body[data-tema=neumorfico] .board.active{background:rgba(178,190,238,.75);color:var(--ink);box-shadow:var(--in)}
+.btn{flex:none;min-height:40px;padding:6px 13px;border:1px solid var(--ln);border-radius:99px;background:var(--fld);font-size:13px;white-space:nowrap}
+.btn:active{background:var(--hov)}
+body[data-tema=neumorfico] .btn{box-shadow:3px 4px 9px rgba(74,88,164,.4),-3px -3px 8px rgba(255,255,255,.6)}
+.stop{margin-top:8px;min-height:44px;background:var(--ac);border-color:var(--ac);color:var(--aci);font-size:15px;font-weight:700;text-shadow:none}
+.main{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.top{display:flex;gap:7px;align-items:center;padding:9px 9px 9px 14px;border-bottom:1px solid var(--ln)}
+body[data-tema=neumorfico] .top{border-bottom-color:var(--ln2)}
+.top h1{margin:0;font-size:21px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top input{width:30%;min-width:80px;min-height:40px;background:var(--fld);border:1px solid var(--ln);border-radius:99px;padding:6px 13px;font-size:14px}
+.top input::placeholder{color:var(--mut);opacity:1}
+.row{position:relative;overflow:hidden;display:flex;align-items:center;gap:11px;width:100%;min-height:50px;background:none;border:0;border-bottom:1px solid var(--ln2);padding:5px 12px;text-align:left}
+.row:active,.row.hit,.row.on{background:var(--hov)}
+.art{width:38px;height:38px;flex:none;border-radius:10px;overflow:hidden}
+.art img{display:block;width:100%;height:100%;object-fit:cover}
+.name{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name small{display:block;font-weight:400;font-size:11.5px;color:var(--mut)}
+.go{width:30px;height:30px;flex:none;border-radius:50%;background:var(--ink);color:var(--inv);display:grid;place-items:center;font-size:11px;text-shadow:none}
+.row.on .go{background:var(--ac);color:var(--aci)}
+.empty{color:var(--mut);padding:20px}
+.menu{position:absolute;right:8px;top:54px;background:var(--pop);border:1px solid var(--ln);border-radius:16px;padding:5px;z-index:5;min-width:170px;box-shadow:0 12px 32px rgba(0,0,0,.4);text-shadow:none}
+.menu button{display:block;width:100%;background:none;border:0;text-align:left;padding:10px 13px;border-radius:12px;font-size:14px}
+.menu button.on{background:var(--ac);color:var(--aci);font-weight:700}
+.row .bar{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--now);border-radius:2px;pointer-events:none}
+</style>
+<canvas id="fondo"></canvas>
+<div class="side glass"><div class="brand"><img src="@@GALLETA@@" id="galleta" alt=""><b>GALLETITA</b></div><label class="vol" title="Volumen general">🔊<input id="vol" type="range" min="0" max="150" step="5" value="100"><span id="volOut">100%</span></label><div class="head">Mis soundboards</div><div class="scroll" id="boards"></div><button class="btn stop" id="stop">■ Detener todo</button></div>
+<div class="main glass"><div class="top"><h1 id="title"></h1><button class="btn" id="open">↗ Abrir</button><input id="q" type="search" placeholder="Buscar"><button class="btn" id="sortbtn"></button></div><div class="menu" id="menu" hidden></div><div class="scroll" id="list"></div></div>
+<script>
+@@FONDO@@
+var B=@@DATOS@@,cur=0,KEY="gtt",S=@@ORDEN@@;
+var SORTS=[[null,'Orden propio'],[{by:'name',dir:'asc'},'Nombre A→Z'],[{by:'name',dir:'desc'},'Nombre Z→A'],[{by:'date',dir:'desc'},'Más recientes'],[{by:'date',dir:'asc'},'Más antiguos']];
+var coll=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
+function same(a,b){return (!a&&!b)||(a&&b&&a.by===b.by&&a.dir===b.dir)}
+function sortLabel(){for(var i=0;i<SORTS.length;i++)if(same(SORTS[i][0],S))return SORTS[i][1];return 'Ordenar'}
+function sorted(l){if(!S)return l;var g=S.dir==='desc'?-1:1;return l.slice().sort(function(a,b){return g*(S.by==='date'?a.t-b.t:coll.compare(a.name,b.name))})}
+function menu(){var m=document.getElementById('menu');if(!m.hidden){m.hidden=true;return}m.innerHTML='';
+SORTS.forEach(function(o){var x=el('button',same(o[0],S)?'on':'',o[1]);x.onclick=function(){S=o[0];m.hidden=true;sounds(true)};m.appendChild(x)});m.hidden=false}
+try{cur=Math.min(B.length-1,Math.max(0,+localStorage.getItem('gttBoard')||0))}catch(e){}
+var DOTS=['#ff7d70','#c9a2ff','#8fe08a','#ffffff','#ff9fc6','#ffb866','#86d6f5','#b5c9c9'];
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function play(n,r){phonebox.run(KEY,n);if(r){r.classList.add('hit');setTimeout(function(){r.classList.remove('hit')},250)}}
+function boards(){var bl=document.getElementById('boards');bl.innerHTML='';
+B.forEach(function(b,i){var x=el('button','board'+(i===cur?' active':'')),dot=el('i'),nm=el('span','',b.name);dot.style.background=b.color||DOTS[i%DOTS.length];if(b.color)nm.style.color=b.color;x.appendChild(dot);x.appendChild(nm);x.appendChild(el('small','',b.sounds.length));
+x.onclick=function(){cur=i;try{localStorage.setItem('gttBoard',i)}catch(e){};document.getElementById('q').value='';boards();sounds(true)};bl.appendChild(x)})}
+function sounds(toTop){var q=document.getElementById('q').value.trim().toLowerCase(),g=document.getElementById('list');g.innerHTML='';
+var list=q?B.reduce(function(a,b){return a.concat(b.sounds.map(function(s){return {n:s.n,name:s.name,img:s.img,t:s.t,board:b.name}}))},[]).filter(function(s){return s.name.toLowerCase().indexOf(q)>=0}):(B[cur]?B[cur].sounds:[]);list=sorted(list);document.getElementById('sortbtn').textContent='⇅ '+sortLabel();
+document.getElementById('title').textContent=q?'Resultados ('+list.length+')':(B[cur]?B[cur].name:'Sin soundboards');document.getElementById('title').style.color=!q&&B[cur]&&B[cur].color||'';
+if(!list.length)g.appendChild(el('div','empty',q?'Nada con ese nombre':'Este soundboard está vacío'));
+list.forEach(function(s,i){var r=el('button','row'),a=el('div','art'),nm=el('div','name',s.name);
+var im=new Image();im.src=s.img||document.getElementById('galleta').src;a.appendChild(im);
+if(s.board)nm.appendChild(el('small','',s.board));
+r.appendChild(a);r.appendChild(nm);r.appendChild(el('div','go','▶'));r.dataset.n=s.n;r.appendChild(el('div','bar'));
+r.onclick=function(){play(s.n,r)};g.appendChild(r)});if(toTop)g.scrollTop=0}
+document.getElementById('q').oninput=function(){sounds(true)};document.getElementById('stop').onclick=function(){play(0)};document.getElementById('sortbtn').onclick=menu;
+document.getElementById('open').onclick=function(){phonebox.run(KEY,-1)};
+// Mismo estilo que la ventana: GALLETITA lo manda por PhoneBox (valor «galletita-tema»). El fondo se detiene si la página no se ve.
+// PhoneBox deja libres la franja de la cámara y la de los puntos; ahí pone una imagen de esta misma ciudad (assets/phonebox).
+// Aquí se dibuja el trozo que toca, para que no se note dónde empieza la página.
+function area(w,h){var dx=screen.width-w,dy=screen.height-h;if(dx<0||dy<0||dx>120||dy>120)return{w:w,h:h,x:0,y:0};
+var right=screen.orientation&&screen.orientation.angle===270;
+var st=document.body.style;st.paddingBottom=dy>8?'2px':'';st.paddingLeft=!right&&dx>8?'4px':'';st.paddingRight=right&&dx>8?'4px':'';return{w:w+dx,h:h+dy,x:right?0:dx,y:0}}
+var seen=true,back=setupBackground(document.getElementById('fondo'),{level:function(){return 0},lensPanels:function(){return []},awake:function(){return seen},frame:48,area:area});
+if(window.IntersectionObserver)new IntersectionObserver(function(e){seen=e[e.length-1].isIntersecting;back.wake()}).observe(document.body);
+function theme(t){var id=THEMES[t.tema]?t.tema:'lluvia';if(document.body.dataset.tema!==id)document.body.dataset.tema=id;back.set(id,t.animado!==false)}
+theme({tema:'lluvia',animado:true});
+// Línea naranja: GALLETITA avisa por PhoneBox (valor «galletita») de qué suena, desde qué segundo y cuánto dura.
+var P=null,lastBar=null;
+phonebox.on('push',function(d){var all=d&&(d.items||d)||{},it=all.galletita,vv=all['galletita-vol'];if(it)P=it.data||it;var tm=all['galletita-tema'];if(tm)theme(tm.data||tm);
+if(vv&&!dragging){vv=vv.data||vv;if(typeof vv.v==='number'){vol.value=vv.v;showVol(vv.v)}}});
+var vol=document.getElementById('vol'),volOut=document.getElementById('volOut'),dragging=false;
+vol.addEventListener('pointerdown',function(){dragging=true});addEventListener('pointerup',function(){dragging=false});addEventListener('pointercancel',function(){dragging=false});
+function showVol(v){volOut.textContent=Math.round(v)+'%';vol.style.setProperty('--p',Math.min(100,v/1.5)+'%')}
+vol.oninput=function(){showVol(vol.value);phonebox.run(KEY,-1000-(+vol.value))};
+(function tick(){var bar=null,w=0;
+if(P&&P.n>0&&P.dur>0){var f=((Date.now()-P.at)/1000+P.pos)/P.dur;if(f<1){var r=document.querySelector('.row[data-n="'+P.n+'"]');if(r){bar=r.querySelector('.bar');w=Math.max(0,f)*100}}}
+if(lastBar&&lastBar!==bar){lastBar.style.width='0';lastBar.parentNode.classList.remove('on')}if(bar&&bar!==lastBar)bar.parentNode.classList.add('on');if(bar)bar.style.width=w+'%';lastBar=bar;requestAnimationFrame(tick)})();
+boards();sounds();var a=document.querySelector('.board.active');if(a)a.scrollIntoView({block:'nearest'});
+</script>
