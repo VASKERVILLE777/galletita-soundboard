@@ -76,6 +76,24 @@ export async function run(g) {
     const seconds = ch.length / 48000, board = g.boards.find((b) => b.sounds.includes(s));
     return { ok: started && seconds > 1.5 && seconds < 3 && peak > 0.001 && board.name === 'Grabaciones' && s.rec, seconds, peak, cross };
   });
+  await check('descargar', async () => {
+    const url = g.descarga;
+    if (!url) return { ok: true, omitida: true };
+    $('dlBtn').click();
+    const listed = $('dlBoard').options.length === g.boards.length;
+    const target = g.boards.find((b) => b.name === 'Prueba 2');
+    $('dlBoard').value = target.id; $('dlUrl').value = url; $('dlGo').click();
+    for (let i = 0; i < 3000 && $('dlBtn').classList.contains('busy'); i++) await wait(100);
+    const s = target.sounds[0], aviso = $('dlText').textContent;
+    if (!s) { $('dlBtn').click(); return { ok: false, listed, aviso }; }
+    const original = s.name;
+    $('dlName').value = 'Nombre puesto'; $('dlSave').click();
+    const renamed = s.name === 'Nombre puesto' && $('dlPanel').hidden && $('dlNaming').hidden;
+    const buf = await engine.loadBuffer(g.mediaUrl(s.audio));
+    let peak = 0;
+    for (const v of buf.getChannelData(0)) peak = Math.max(peak, Math.abs(v));
+    return { ok: listed && renamed && buf.duration > 1 && peak > 0.01, original, renamed, audio: s.audio, segundos: buf.duration, peak, aviso, stat: (await api.statFiles([s.audio]))[s.audio] };
+  });
   await check('chat', async () => {
     g.settings.ttsOn = false;
     g.settings.chatSources.twitch = { on: true, channel: 'twitch' };

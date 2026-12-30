@@ -152,6 +152,11 @@ impl Library {
         Some(json!({ "id": new_id(), "name": name, "audio": audio, "image": null, "volume": 1.5, "rec": true }))
     }
 
+    /// Agrega un audio recién bajado (la fecha de la lista es la de ahora).
+    pub fn add_download(&self, name: &str, file: &Path) -> Option<Value> {
+        Some(Self::sound(name, self.copy_in(file, AUDIO_EXT)?))
+    }
+
     pub fn file(&self, name: &str) -> Option<PathBuf> {
         Some(self.dir.join(base_name(name)?))
     }

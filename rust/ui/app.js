@@ -3,6 +3,7 @@ import { AudioEngine } from './audio-engine.js';
 import { setupChat } from './chat.js';
 import { setupUpdates } from './updates.js';
 import { setupRecording } from './grabar.js';
+import { setupDownload } from './descargar.js';
 import { setupBackground, THEMES } from './fondo.js';
 import { api } from './puente.js';
 
@@ -1247,9 +1248,10 @@ function removeImage(s) {
   save(); renderGrid();
 }
 
+function setName(s, name) { s.name = name; save(); renderGrid(); }
 async function renameSound(s) {
   const v = await askName('Renombrar sonido', s.name);
-  if (v) { s.name = v; save(); renderGrid(); }
+  if (v) setName(s, v);
 }
 
 async function deleteSound(s) {
@@ -1365,6 +1367,9 @@ function openSoundMenu(s, x, y) {
   menu.appendChild(modify);
   menu.appendChild(sub('Copiar a', boards.map((b) => [b === cur ? `${b.name} (esta)` : b.name, () => copySounds(list, b)])));
   menu.appendChild(sub('Mover a', boards.filter((b) => b !== cur).map((b) => [b.name, () => moveSounds(list.map((x) => x.id), b)])));
+  const rename = item('Cambiar nombre', () => renameSound(s), { disabled: many });
+  rename.addEventListener('mouseenter', hideSubs);
+  menu.appendChild(rename);
   menu.appendChild(Object.assign(document.createElement('div'), { className: 'menu-sep' }));
   const del = item(many ? `Eliminar ${list.length} sonidos` : 'Eliminar', () => deleteSounds(list), { danger: true });
   del.addEventListener('mouseenter', hideSubs);
@@ -1729,6 +1734,18 @@ async function main() {
   recording = setupRecording({ $, api, toast, onSaved: storeRecording, onDone: askEditRecording });
   chatCtl = setupChat({ settings, save, toast, $, api });
   const updates = setupUpdates({ settings, save, $, api, flush: () => { clearTimeout(saveTimer); return api.saveLibrary({ boards, activeBoardId, settings }); } });
+  setupDownload({
+    $, api, toast, boards: () => boards, activeId: () => activeBoardId, onName: setName,
+    onSaved: async (s, boardId) => {
+      const b = boards.find((x) => x.id === boardId) || activeBoard(); // por si la eliminaron mientras bajaba
+      b.sounds.push(s);
+      renderTabs();
+      if (b.id === activeBoardId) renderGrid();
+      clearTimeout(saveTimer);
+      await api.saveLibrary({ boards, activeBoardId, settings });
+      return b;
+    },
+  });
   save();
   paintRanges();
   if (settings.importada) {
@@ -1742,7 +1759,7 @@ async function main() {
   await engine.resume();
   requestAnimationFrame(progressLoop);
 
-  if (TEST) api.testResult(await (await import('./prueba.js')).run({ api, engine, $, outputs: devs.outputs, background, updates, chatCtl, recording, settings,
+  if (TEST) api.testResult(await (await import('./prueba.js')).run({ api, descarga: new URLSearchParams(location.search).get('descarga'), engine, $, outputs: devs.outputs, background, updates, chatCtl, recording, settings,
     get boards() { return boards; }, get sounds() { return sounds; }, get paused() { return paused; }, get globalSet() { return globalSet; },
     renderGrid, renderTabs, selectBoard, playSound, pauseResume, toggleSound, syncHotkeys, describeScope, handleAccel, setSelecting, openPanel, applyTheme, mediaUrl, flush: () => api.saveLibrary({ boards, activeBoardId, settings }) }));
 }

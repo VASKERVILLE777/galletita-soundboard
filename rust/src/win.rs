@@ -37,6 +37,12 @@ const TITLE: &str = "GALLETITA";
 // Con clase propia, buscar la ventana no la confunde con la GALLETITA de Electron ni con una carpeta del mismo nombre.
 const CLASS: &str = "GalletitaRust";
 const ORIGIN: &str = "https://galletita.localhost";
+/// La prueba automática baja también un audio corto de verdad; con GALLETITA_ENLACE se prueba otra página.
+fn test_query() -> String {
+    let url = std::env::var("GALLETITA_ENLACE").unwrap_or_else(|_| "https://www.youtube.com/watch?v=jNQXAC9IVRw".into());
+    let url: String = url.bytes().map(|b| format!("%{b:02X}")).collect();
+    format!("?prueba=1&descarga={url}")
+}
 const READER: &str = include_str!("lector-chat.js");
 // Los sonidos y la voz no esperan a un clic, y todo sigue funcionando con la ventana tapada o minimizada.
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
@@ -277,7 +283,7 @@ pub fn run() {
                     }
                 }
                 Do::Load => {
-                    let _ = view.load_url(&format!("{ORIGIN}/index.html{}", if app.test { "?prueba=1" } else { "" }));
+                    let _ = view.load_url(&format!("{ORIGIN}/index.html{}", if app.test { test_query() } else { String::new() }));
                 }
                 Do::Show => window.set_visible(true),
                 Do::Focus => bring_to_front(HWND(window.hwnd() as _)),
@@ -338,7 +344,8 @@ fn main_view(window: &Window, web: &mut WebContext, app: Arc<App>, proxy: EventL
         .with_navigation_handler(|url| url.starts_with(&format!("{ORIGIN}/")) || url == "about:blank")
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         // Solo para ver y elegir las salidas de audio: Windows lo pide como «micrófono», pero no se graba.
-        .with_permission_handler(|k| if k == PermissionKind::Microphone { PermissionResponse::Allow } else { PermissionResponse::Deny })
+        // El portapapeles, solo al pulsar «Pegar» en «Descargar audio».
+        .with_permission_handler(|k| if matches!(k, PermissionKind::Microphone | PermissionKind::ClipboardRead) { PermissionResponse::Allow } else { PermissionResponse::Deny })
         .with_on_page_load_handler(move |e, url| {
             if matches!(e, wry::PageLoadEvent::Finished) && url.starts_with(ORIGIN) {
                 let _ = proxy.send_event(Do::Show);

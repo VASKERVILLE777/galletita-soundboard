@@ -6,6 +6,7 @@
 
 mod app;
 mod chat;
+mod download;
 mod hotkeys;
 mod library;
 mod phonebox;

@@ -1,5 +1,6 @@
 // Une todo: recibe lo que pide la interfaz (ui/puente.js) y sirve sus archivos.
 use crate::chat::Chat;
+use crate::download::Downloader;
 use crate::library::{Library, AUDIO_EXT, IMAGE_EXT};
 use crate::phonebox::PhoneBox;
 use crate::recording::Recorder;
@@ -59,6 +60,7 @@ pub struct App {
     exe: PathBuf,
     hotkeys: Mutex<Hotkeys>,
     recorder: Mutex<Option<Recorder>>,
+    downloader: Downloader,
     update: Mutex<Option<Update>>,
     updating: AtomicBool,
     /// Prueba automática: ruta de un sonido y dónde dejar el resultado.
@@ -115,6 +117,7 @@ impl App {
             exe: exe.into(),
             hotkeys: Mutex::new(Hotkeys { list: vec![], global: true, suspended: false }),
             recorder: Mutex::new(None),
+            downloader: Downloader::new(data),
             update: Mutex::new(None),
             updating: AtomicBool::new(false),
             test,
@@ -215,6 +218,13 @@ impl App {
                     Some(flac) => self.library.add_recording(arg.as_str().unwrap_or("Grabación"), &flac).ok_or("no se pudo escribir el archivo")?,
                 }
             }
+            "download.run" => self.downloader.run(arg.as_str().unwrap_or(""), &self.library, &|text, pct| {
+                self.host.emit("download:state", &json!({ "text": text, "pct": pct }));
+            })?,
+            "download.cancel" => {
+                self.downloader.cancel();
+                Value::Null
+            }
             "chat.set" => {
                 self.chat.configure(&arg);
                 json!(true)
@@ -284,6 +294,7 @@ impl App {
 
     pub fn close(&self) {
         self.chat.stop_all();
+        self.downloader.cancel();
     }
 }
 

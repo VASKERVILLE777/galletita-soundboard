@@ -68,6 +68,7 @@ em { font-style: normal; }
 .i-wave { --i: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 9c3-4 6-4 9 0s6 4 9 0M3 16c3-4 6-4 9 0s6 4 9 0%22/%3E%3C/svg%3E"); }
 .i-set { --i: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4%22/%3E%3C/svg%3E"); }
 .i-check { --i: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 12.5l4.5 4.5L19 7.5%22/%3E%3C/svg%3E"); }
+.i-down { --i: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 4v11M7 10.500l5 5 5-5M5 20h14%22/%3E%3C/svg%3E"); }
 .i-x { --i: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M6 6l12 12M18 6L6 18%22/%3E%3C/svg%3E"); }
 .i-edit { --i: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M4 20h4L19 9l-4-4L4 16zM13 7l4 4%22/%3E%3C/svg%3E"); }
 .i-color { --i: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3.5c3.5 4 6 7 6 10.5a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-10.500z%22/%3E%3C/svg%3E"); }
@@ -139,7 +140,14 @@ body.dragging main { outline: 3px dashed var(--ac); outline-offset: -3px; }
 .view-head { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 18px; }
 .view-head > div:first-child { flex: 1; }
 #view-board .view-head { flex-wrap: wrap; margin: 0; align-items: center; }
-#view-board .view-head > div:first-child { flex: 1 1 calc(100% - 245px); }
+#view-board .view-head > div:first-child { flex: 1 1 calc(100% - 432px); order: -2; }
+#dlBtn { order: -1; font-variant-numeric: tabular-nums; }
+#dlBtn[aria-expanded=true] { border-color: var(--fo); }
+#dlBtn.busy { background: var(--ac); border-color: var(--ac); color: var(--aci); font-weight: 700; text-shadow: none; }
+/* Con el panel de un sonido abierto no cabe el texto: queda el icono (y el avance, si está bajando). */
+body:has(#soundPanel:not([hidden])) #dlBtn { min-width: 42px; padding-inline: 11px; }
+body:has(#soundPanel:not([hidden])) #dlBtn:not(.busy) span { display: none; }
+body:has(#soundPanel:not([hidden])) #view-board .view-head > div:first-child { flex-basis: calc(100% - 300px); }
 #view-board .head-actions { display: contents; }
 #boardTitle { padding-bottom: .1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #addSoundBtn { order: 1; }
@@ -245,8 +253,8 @@ body:not([data-view=board]) .sound-panel { display: none; }
 .sp-art { position: relative; flex: none; width: min(180px, 22vh); aspect-ratio: 1; border-radius: 20px; overflow: hidden; }
 .sp-art img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sp-art .art-default { padding: 0; }
-.sp-name { min-height: 36px; padding: 2px 10px; border-color: transparent; background: none; font-size: 22px; font-weight: 700; text-align: center; text-overflow: ellipsis; }
-.sp-name:hover, .sp-name:focus { background: var(--fld); border-color: var(--ln); }
+.sp-name { min-height: 36px; padding: 2px 10px; font-size: 20px; font-weight: 700; text-align: center; text-overflow: ellipsis; }
+.sp-name:hover, .sp-name:focus { border-color: var(--fo); }
 .sp-play { flex: none; }
 .sp-sec { display: flex; flex-direction: column; gap: 6px; }
 .sp-inline { flex-direction: row; align-items: center; justify-content: space-between; }
@@ -353,6 +361,15 @@ table.hotkeys { width: 100%; border-collapse: collapse; }
 .bell-panel h3 { margin-bottom: 4px; }
 .bell-panel .hint { margin: 0; }
 .bell-panel .link-btn { margin-top: 12px; }
+.dl-panel { width: 360px; }
+.dl-panel h3 { margin-top: 0; }
+.dl-field { display: block; margin: 14px 0 6px; font-weight: 600; }
+.dl-row { display: flex; gap: 8px; }
+.dl-row input { flex: 1; min-width: 0; }
+.dl-panel .dl-text { margin-top: 12px; overflow-wrap: anywhere; }
+.dl-done { overflow-wrap: anywhere; }
+.dl-text.bad { color: var(--bad); }
+#dlBar { height: 100%; width: 0; border-radius: 99px; background: var(--now); }
 .upd-track { height: 6px; margin-top: 14px; border-radius: 99px; background: var(--tr); overflow: hidden; }
 #updBar { height: 100%; width: 0; background: var(--now); }
 .palette { position: fixed; z-index: 40; padding: 14px; border-radius: 18px; }

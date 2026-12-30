@@ -19,6 +19,7 @@ Necesita Windows 10 u 11 de 64 bits con WebView2, que Windows 11 ya trae.
 - **Reproducir:** un clic. **Doble clic** abre el panel de la derecha, para recortar, cambiar el nombre, el volumen, la imagen y el atajo.
 - **Vistas:** lista o iconos de varios tamaños, con selección múltiple y orden por nombre o fecha.
 - **Grabar audio:** graba lo que suena en el PC y lo guarda en la soundboard «Grabaciones».
+- **Descargar audio:** pega el enlace de un vídeo o una canción (YouTube, TikTok, Instagram…), elige la soundboard y se guarda en la mejor calidad que ofrece la página. Hasta 30 minutos, solo con publicaciones que se ven sin iniciar sesión. Descarga solo contenido que tengas derecho a usar.
 - **Atajos globales:** funcionan aunque GALLETITA no esté delante.
 - **Chat en vivo:** muestra y lee en voz alta el chat de Twitch, Kick, YouTube y TikTok.
 - **Apariencia:** seis estilos de vidrio con lluvia animada, que se detiene cuando la ventana no está activa.
@@ -31,7 +32,7 @@ Instala [VB-CABLE](https://vb-audio.com/Cable/) (gratis). En GALLETITA, ve a **C
 
 ## Tus datos
 
-Tus sonidos y ajustes se guardan solo en tu PC, en `%APPDATA%\GALLETITA Rust`. GALLETITA se conecta a internet para buscar versiones nuevas en este repositorio y para leer el chat de los canales que tú pongas. El control local solo acepta órdenes de tu mismo PC.
+Tus sonidos y ajustes se guardan solo en tu PC, en `%APPDATA%\GALLETITA Rust`. GALLETITA se conecta a internet para buscar versiones nuevas en este repositorio para leer el chat de los canales que tú pongas y, cuando usas «Descargar audio», para abrir ese enlace. La primera vez que lo usas baja [yt-dlp](https://github.com/yt-dlp/yt-dlp) y [Deno](https://github.com/denoland/deno) (y [ffmpeg](https://github.com/eugeneware/ffmpeg-static) si hace falta) desde GitHub. El control local solo acepta órdenes de tu mismo PC.
 
 ## Código
 

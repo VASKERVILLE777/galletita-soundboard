@@ -40,6 +40,7 @@
         <div>
           <h1 id="boardTitle">Soundboard</h1>
         </div>
+        <button id="dlBtn" class="btn ic i-down" title="Descargar el audio de un enlace" aria-expanded="false" aria-controls="dlPanel"><span>Descargar audio</span></button>
         <button id="bellBtn" class="bell" title="Notificaciones" aria-label="Notificaciones" aria-expanded="false">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
           <i id="bellDot" class="bell-dot" hidden></i>
@@ -282,6 +283,35 @@
     <div id="paletteGrid" class="palette-grid"></div>
     <button id="paletteReset" class="btn ghost small">Restablecer (blanco)</button>
   </div>
+
+  <!-- Descargar el audio de un enlace -->
+  <form id="dlPanel" class="bell-panel dl-panel" role="dialog" aria-label="Descargar audio" hidden>
+    <div id="dlForm">
+    <h3>Descargar audio</h3>
+    <p class="hint">Copia el enlace de un vídeo o una canción y pulsa Pegar: se descarga solo. Se guarda en la mejor calidad que ofrece la página.</p>
+    <label class="dl-field" for="dlUrl">Enlace</label>
+    <div class="dl-row">
+      <input id="dlUrl" class="text-in" placeholder="https://…" autocomplete="off" spellcheck="false">
+      <button id="dlPaste" type="button" class="btn">Pegar</button>
+    </div>
+    <label class="dl-field" for="dlBoard">Guardar en</label>
+    <select id="dlBoard"></select>
+    <div id="dlTrack" class="upd-track" hidden><div id="dlBar"></div></div>
+    <p id="dlText" class="hint dl-text" role="status" hidden></p>
+    <div class="dlg-actions">
+      <button id="dlCancel" type="button" class="btn ghost" hidden>Cancelar</button>
+      <button id="dlGo" class="btn primary ic i-down">Descargar</button>
+    </div>
+    </div>
+    <!-- Al terminar: ponerle nombre -->
+    <div id="dlNaming" hidden>
+      <h3>Listo. ¿Cómo se llama?</h3>
+      <p id="dlDone" class="hint dl-done"></p>
+      <label class="dl-field" for="dlName">Nombre del audio</label>
+      <input id="dlName" class="text-in" autocomplete="off" spellcheck="false">
+      <div class="dlg-actions"><button id="dlSave" type="button" class="btn primary ic i-check">Guardar nombre</button></div>
+    </div>
+  </form>
 
   <!-- Notificaciones de la campana -->
   <div id="bellPanel" class="bell-panel" role="dialog" aria-label="Notificaciones" hidden>

@@ -33,6 +33,9 @@ export const api = {
   startRecording: () => call('recording.start'),
   stopRecording: (name) => call('recording.stop', name),
   onRecordingEnded: on('recording:ended'),
+  downloadAudio: (url) => call('download.run', url),
+  cancelDownload: () => send('download.cancel'),
+  onDownload: on('download:state'),
   // Barra de la ventana (fondo y texto) y estilo que copia la página de PhoneBox.
   appearance: (look) => call('window.look', look),
   reportVolume: (v) => send('remote.volume', v),
